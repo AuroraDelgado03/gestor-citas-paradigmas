@@ -1,9 +1,22 @@
 'use strict';
 
+const AgendaService = require('../services/AgendaService');
 const Database = require('../config/database');
 const AuthService = require('../services/AuthService');
 
 class RecepcionistaController {
+  static async consultarPacientes(_req, res) {
+    try {
+      const usuarios = await Database.query(
+        'SELECT id_usuario AS idUsuario, nombre, correo FROM usuarios WHERE rol = ? AND activo = 1 ORDER BY nombre, id_usuario',
+        ['PACIENTE']
+      );
+      res.json({ ok: true, usuarios });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ ok: false, error: error.message });
+    }
+  }
+
   // POST /api/recepcion/pacientes (Registro manual de paciente en recepción)
   static async registrarPaciente(req, res) {
     try {
@@ -37,6 +50,15 @@ class RecepcionistaController {
 
       const doctores = await Database.query(query, params);
       res.json({ ok: true, doctores });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ ok: false, error: error.message });
+    }
+  }
+
+  static async consultarDisponibilidad(req, res) {
+    try {
+      const bloques = await AgendaService.consultarDisponibilidad(req.params.idDoctor, req.query.fecha);
+      res.json({ ok: true, bloques });
     } catch (error) {
       res.status(error.statusCode || 500).json({ ok: false, error: error.message });
     }

@@ -1,17 +1,25 @@
-<div class="container mt-4">
-  <h2>Panel de Recepción y Control Operativo</h2>
+<section>
+  <header class="page-heading">
+    <h1>Panel de Recepción y Control Operativo</h1>
+    <p class="subtitle">Agenda citas presenciales, registra pacientes y gestiona cobros o cancelaciones en ventanilla.</p>
+  </header>
 
-  <!-- Alertas de éxito y error -->
   <div class="alert alert-success" ng-if="mensajeExito">{{ mensajeExito }}</div>
   <div class="alert alert-error" ng-if="mensajeError">{{ mensajeError }}</div>
 
   <div class="grid-2">
     <section class="card">
-      <h3>Agendar cita</h3>
+      <div class="card-head">
+        <h3>Agendar cita</h3>
+        <span class="pill-tag">Consulta · $500 MXN</span>
+      </div>
       <form ng-submit="agendarCita()">
         <div class="form-group">
-          <label for="recep-paciente">ID del paciente</label>
-          <input id="recep-paciente" type="number" min="1" ng-model="nuevaCita.idPaciente" required>
+          <label for="recep-paciente">Paciente</label>
+          <select id="recep-paciente" ng-model="nuevaCita.idPaciente"
+            ng-options="p.idUsuario as (p.nombre + ' · ' + p.correo) for p in pacientes" required>
+            <option value="">Selecciona un paciente</option>
+          </select>
         </div>
         <div class="form-group">
           <label for="recep-doctor">Doctor</label>
@@ -20,119 +28,122 @@
             <option value="">Seleccionar doctor</option>
           </select>
         </div>
-        <div class="alert alert-info" ng-if="horariosDoctor.length">
-          <strong>Horario laboral</strong>
-          <div ng-repeat="horario in horariosDoctor">{{ dias[horario.dia_semana] }} · {{ horario.hora_inicio }}–{{ horario.hora_fin }}</div>
+        <div class="schedule-box" ng-if="horariosDoctor.length">
+          <span class="schedule-box-title">Horario laboral del doctor</span>
+          <div class="schedule-chips">
+            <span class="schedule-chip" ng-repeat="horario in horariosDoctor">
+              {{ dias[horario.dia_semana] }} · {{ horario.hora_inicio.slice(0, 5) }}–{{ horario.hora_fin.slice(0, 5) }}
+            </span>
+          </div>
         </div>
         <div class="form-group">
           <label for="recep-fecha">Fecha y hora</label>
-          <input id="recep-fecha" type="datetime-local" ng-model="nuevaCita.fechaHora" required>
-          <small>Agenda con al menos 48 horas de anticipación.</small>
+          <input id="recep-fecha" type="datetime-local" min="{{ fechaMinima }}" ng-model="nuevaCita.fechaHora" ng-model-options="{ allowInvalid: true }" ng-change="verificarFecha()" required>
+          <small class="field-hint" ng-if="!avisoFecha">Agenda con al menos 48 horas de anticipación.</small>
+          <small class="field-hint" ng-class="avisoFecha.ok ? 'field-hint-ok' : 'field-hint-error'" ng-if="avisoFecha">{{ avisoFecha.texto }}</small>
         </div>
-        <div class="form-group">
-          <label for="recep-referencia">Referencia bancaria</label>
-          <input id="recep-referencia" type="text" maxlength="64" ng-model="nuevaCita.referenciaBancaria" required>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="recep-referencia">Referencia bancaria</label>
+            <input id="recep-referencia" type="text" maxlength="64" ng-model="nuevaCita.referenciaBancaria" placeholder="Ej. REF-102938" required>
+          </div>
+          <div class="form-group">
+            <label for="recep-anticipo">Anticipo en MXN</label>
+            <input id="recep-anticipo" type="number" min="100" max="500" step="0.01" ng-model="nuevaCita.montoAnticipo" required>
+            <small class="field-hint">Mínimo $100 MXN (20%).</small>
+          </div>
         </div>
-        <div class="form-group">
-          <label for="recep-anticipo">Anticipo en MXN</label>
-          <input id="recep-anticipo" type="number" min="100" max="500" step="0.01" ng-model="nuevaCita.montoAnticipo" required>
-          <small>Consulta de $500 MXN. Anticipo mínimo de $100 MXN.</small>
-        </div>
-        <button class="btn btn-primary" type="submit" ng-disabled="agendando">Agendar cita</button>
+        <button class="btn btn-primary btn-block" type="submit" ng-disabled="agendando">Agendar cita</button>
       </form>
     </section>
 
     <section class="card">
+      <div class="card-head">
+        <h3>Procesar Pago Restante (Caja)</h3>
+        <span class="pill-tag">Efectivo</span>
+      </div>
+      <p class="subtitle">Liquida el saldo pendiente en clínica para cambiar el estado de la cita a PAGADA.</p>
+      <form ng-submit="procesarPago()">
+        <div class="form-group">
+          <label for="recep-pago-id">ID de la cita médica</label>
+          <input id="recep-pago-id" type="number" min="1" ng-model="pagoEnCaja.idCita" placeholder="Ej. 12" required>
+        </div>
+        <button type="submit" class="btn btn-success btn-block">Registrar Pago en Efectivo (Liquidada)</button>
+      </form>
+
+      <div style="border-top: 1px solid var(--border); margin: 1.4rem 0 1.2rem;"></div>
+
       <h3>Cancelación ordinaria</h3>
       <p class="subtitle">Con al menos 48 horas de anticipación, se registra el reembolso del anticipo.</p>
       <form ng-submit="cancelarCita()">
         <div class="form-group">
           <label for="recep-folio">Folio de la cita</label>
-          <input id="recep-folio" type="number" min="1" ng-model="cancelacion.idCita" required>
+          <input id="recep-folio" type="number" min="1" ng-model="cancelacion.idCita" placeholder="Ej. 16" required>
         </div>
-        <button class="btn btn-danger" type="submit" ng-disabled="cancelando">Cancelar cita</button>
+        <button class="btn btn-danger btn-block" type="submit" ng-disabled="cancelando">Cancelar cita</button>
       </form>
     </section>
   </div>
 
-  <div class="row">
-    <!-- Formulario 1: Alta de Paciente en Ventanilla -->
-    <div class="col-md-6 mb-4">
-      <div class="card">
-        <div class="card-header bg-secondary text-white">
-          <h4 class="m-0">Registrar Nuevo Paciente</h4>
-        </div>
-        <div class="card-body">
-          <form ng-submit="registrarPaciente()">
-            <div class="mb-2">
-              <label>Nombre Completo:</label>
-              <input type="text" class="form-control" ng-model="nuevoPaciente.nombre" required />
-            </div>
-            <div class="mb-2">
-              <label>Correo Electrónico:</label>
-              <input type="email" class="form-control" ng-model="nuevoPaciente.correo" required />
-            </div>
-            <div class="mb-2">
-              <label>Teléfono:</label>
-              <input type="text" class="form-control" ng-model="nuevoPaciente.telefono" required />
-            </div>
-            <div class="mb-2">
-              <label>CURP (18 caracteres):</label>
-              <input type="text" class="form-control" ng-model="nuevoPaciente.curp" maxlength="18" required />
-            </div>
-            <div class="mb-3">
-              <label>Contraseña Temporal:</label>
-              <input type="password" class="form-control" ng-model="nuevoPaciente.password" required />
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Registrar Paciente</button>
-          </form>
-        </div>
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-head">
+        <h3>Registrar Nuevo Paciente</h3>
+        <span class="pill-tag">Ventanilla</span>
       </div>
-    </div>
+      <form ng-submit="registrarPaciente()">
+        <div class="form-group">
+          <label for="rp-nombre">Nombre completo</label>
+          <input id="rp-nombre" type="text" ng-model="nuevoPaciente.nombre" required>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="rp-correo">Correo electrónico</label>
+            <input id="rp-correo" type="email" ng-model="nuevoPaciente.correo" required>
+          </div>
+          <div class="form-group">
+            <label for="rp-telefono">Teléfono</label>
+            <input id="rp-telefono" type="tel" minlength="8" ng-model="nuevoPaciente.telefono" required>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="rp-curp">CURP (18 caracteres)</label>
+            <input id="rp-curp" type="text" ng-model="nuevoPaciente.curp" maxlength="18" minlength="18" required>
+          </div>
+          <div class="form-group">
+            <label for="rp-password">Contraseña temporal</label>
+            <input id="rp-password" type="password" minlength="6" ng-model="nuevoPaciente.password" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Registrar Paciente</button>
+      </form>
+    </section>
 
-    <!-- Formulario 2: Cobro de Saldo Restante en Efectivo -->
-    <div class="col-md-6 mb-4">
-      <div class="card mb-4">
-        <div class="card-header bg-success text-white">
-          <h4 class="m-0">Procesar Pago Restante (Caja)</h4>
-        </div>
-        <div class="card-body">
-          <form ng-submit="procesarPago()">
-            <div class="mb-3">
-              <label>ID de la Cita Médica:</label>
-              <input type="number" class="form-control" ng-model="pagoEnCaja.idCita" placeholder="Ej. 1" required />
-            </div>
-            <button type="submit" class="btn btn-success w-100">Registrar Pago en Efectivo (Liquidada)</button>
-          </form>
-        </div>
+    <section class="card card-accent-warn" ng-if="usuarioActual.permisoCancelacionEspecial">
+      <div class="card-head">
+        <h3>Cancelación Especial por Recepción</h3>
+        <span class="pill-tag">Permiso especial</span>
       </div>
-
-      <!-- Formulario 3: Cancelación Especial -->
-      <div class="card" ng-if="usuarioActual.permisoCancelacionEspecial">
-        <div class="card-header bg-warning text-dark">
-          <h4 class="m-0">Cancelación Especial por Recepción</h4>
+      <p class="subtitle">Permite cancelar citas fuera de plazo indicando origen y justificación.</p>
+      <form ng-submit="procesarCancelacionEspecial()">
+        <div class="form-group">
+          <label for="ce-id">ID de la cita</label>
+          <input id="ce-id" type="number" min="1" ng-model="cancelacionEspecial.idCita" required>
         </div>
-        <div class="card-body">
-          <form ng-submit="procesarCancelacionEspecial()">
-            <div class="mb-2">
-              <label>ID de la Cita:</label>
-              <input type="number" class="form-control" ng-model="cancelacionEspecial.idCita" required />
-            </div>
-            <div class="mb-2">
-              <label>Origen de la Cancelación:</label>
-              <select class="form-select" ng-model="cancelacionEspecial.canceladaPor" required>
-                <option value="RECEPCIONISTA">Recepcionista / Paciente</option>
-                <option value="DOCTOR">Doctor (Impedimento Médico)</option>
-              </select>
-            </div>
-            <div class="mb-3">
-              <label>Justificación / Motivo:</label>
-              <input type="text" class="form-control" ng-model="cancelacionEspecial.motivo" maxlength="255" placeholder="Motivo de la exención" required />
-            </div>
-            <button type="submit" class="btn btn-danger w-100">Ejecutar Cancelación Especial</button>
-          </form>
+        <div class="form-group">
+          <label for="ce-origen">Origen de la cancelación</label>
+          <select id="ce-origen" ng-model="cancelacionEspecial.canceladaPor" required>
+            <option value="RECEPCIONISTA">Recepcionista / Paciente</option>
+            <option value="DOCTOR">Doctor (Impedimento Médico)</option>
+          </select>
         </div>
-      </div>
-    </div>
+        <div class="form-group">
+          <label for="ce-motivo">Justificación / Motivo</label>
+          <input id="ce-motivo" type="text" ng-model="cancelacionEspecial.motivo" maxlength="255" placeholder="Motivo de la exención" required>
+        </div>
+        <button type="submit" class="btn btn-danger btn-block">Ejecutar Cancelación Especial</button>
+      </form>
+    </section>
   </div>
-</div>
+</section>

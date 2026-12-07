@@ -1,5 +1,6 @@
 'use strict';
 
+const CitaMedica = require('./CitaMedica');
 const Database = require('../config/database');
 const pool = Database.getPool();
 
@@ -20,39 +21,19 @@ class ConsultaMedica {
   static async crear(datos) {
     const { idCita, idDoctor, motivo, diagnostico, observaciones, recetaMedicamentos, recetaDosis, recetaIndicaciones } = datos;
 
-    // Validar que la cita exista, pertenezca al doctor y esté en estado válido
-    const [[cita]] = await pool.execute(
-      `SELECT id_cita, estado FROM citas_medicas
-       WHERE id_cita = ? AND id_doctor = ?`,
-      [idCita, idDoctor]
-    );
-
-    if (!cita) {
-      const err = new Error('Cita no encontrada o no pertenece a este doctor');
-      err.statusCode = 404;
-      throw err;
-    }
-
-    if (!['AGENDADA/PENDIENTE DE PAGO', 'PAGADA'].includes(cita.estado)) {
-      const err = new Error('La cita no está en un estado que permita registrar consulta');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    // Verificar que no exista ya una consulta para esta cita
-    const [[existente]] = await pool.execute(
-      `SELECT id_consulta FROM consultas_medicas WHERE id_cita = ?`,
-      [idCita]
-    );
-    if (existente) {
-      const err = new Error('Ya existe una consulta registrada para esta cita');
-      err.statusCode = 409;
-      throw err;
-    }
-
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
+      const [[fila]] = await conn.execute(
+        'SELECT estado FROM citas_medicas WHERE id_cita = ? AND id_doctor = ? FOR UPDATE',
+        [idCita, idDoctor]
+      );
+      if (!fila) {
+        throw Object.assign(new Error('Cita no encontrada o no pertenece a este doctor'), { statusCode: 404 });
+      }
+
+      const cita = new CitaMedica({ estado: fila.estado });
+      cita.marcarRealizada();
 
       const [resultado] = await conn.execute(
         `INSERT INTO consultas_medicas
@@ -64,8 +45,8 @@ class ConsultaMedica {
       );
 
       await conn.execute(
-        `UPDATE citas_medicas SET estado = 'REALIZADA' WHERE id_cita = ?`,
-        [idCita]
+        `UPDATE citas_medicas SET estado = ? WHERE id_cita = ?`,
+        [cita.estado, idCita]
       );
 
       await conn.commit();

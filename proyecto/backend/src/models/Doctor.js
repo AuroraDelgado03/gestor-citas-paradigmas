@@ -1,9 +1,28 @@
 'use strict';
 
+const Usuario = require('./Usuario');
+const AgendaMedico = require('./AgendaMedico');
 const Database = require('../config/database');
 const pool = Database.getPool();
 
-class Doctor {
+class Doctor extends Usuario {
+  constructor({ idEspecialidad, especialidad, cedulaProfesional, horarioSemanal, ...datos }) {
+    super({ ...datos, rol: 'DOCTOR' });
+    this.idEspecialidad = idEspecialidad;
+    this.especialidad = especialidad;
+    this.cedulaProfesional = cedulaProfesional;
+    this.agenda = new AgendaMedico({ idDoctor: this.idUsuario, horarioSemanal });
+  }
+
+  toJSON() {
+    return {
+      ...super.toJSON(),
+      idEspecialidad: this.idEspecialidad,
+      especialidad: this.especialidad,
+      cedulaProfesional: this.cedulaProfesional,
+    };
+  }
+
   /**
    * Obtiene todas las citas pendientes (AGENDADA/PENDIENTE DE PAGO o PAGADA)
    * asignadas al doctor autenticado.
@@ -73,39 +92,6 @@ class Doctor {
       [idPaciente]
     );
     return rows;
-  }
-
-  /**
-   * Cancela una cita pendiente por parte del doctor.
-   * @param {number} idCita
-   * @param {number} idDoctor
-   * @param {string} motivoCancelacion
-   */
-  static async cancelarCita(idCita, idDoctor, motivoCancelacion) {
-    const [[cita]] = await pool.execute(
-      `SELECT id_cita, estado FROM citas_medicas
-       WHERE id_cita = ? AND id_doctor = ?`,
-      [idCita, idDoctor]
-    );
-    if (!cita) {
-      const err = new Error('Cita no encontrada o no pertenece a este doctor');
-      err.statusCode = 404;
-      throw err;
-    }
-    if (!['AGENDADA/PENDIENTE DE PAGO', 'PAGADA'].includes(cita.estado)) {
-      const err = new Error('Solo se pueden cancelar citas pendientes o pagadas');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    await pool.execute(
-      `UPDATE citas_medicas
-       SET estado = 'CANCELADA',
-           cancelada_por = 'DOCTOR',
-           motivo_cancelacion = ?
-       WHERE id_cita = ?`,
-      [motivoCancelacion || 'Cancelada por el doctor', idCita]
-    );
   }
 }
 

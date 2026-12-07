@@ -107,6 +107,12 @@ angular.module('gestorCitasApp').controller('DoctorController', [
         });
     };
 
+    $scope.cerrarConsulta = function () {
+      $scope.citaSeleccionada = null;
+      $scope.expedientePaciente = [];
+      $scope.nuevaConsulta = crearConsultaVacia();
+    };
+
     $scope.guardarConsulta = function () {
       if (!$scope.citaSeleccionada) return;
       $scope.error = '';
@@ -132,29 +138,6 @@ angular.module('gestorCitasApp').controller('DoctorController', [
         })
         .catch(function (err) {
           $scope.error = (err.data && err.data.mensaje) || 'Error al guardar la consulta médica';
-        })
-        .finally(function () {
-          $scope.cargando = false;
-        });
-    };
-
-    $scope.cancelarCita = function (cita) {
-      var motivo = prompt('Ingrese el motivo de la cancelación de la cita:');
-      if (!motivo) return;
-      $scope.error = '';
-      $scope.mensaje = '';
-      $scope.cargando = true;
-
-      DoctorService.cancelarCita(cita.idCita, motivo)
-        .then(function (res) {
-          $scope.mensaje = res.mensaje || 'Cita cancelada correctamente';
-          if ($scope.citaSeleccionada && $scope.citaSeleccionada.idCita === cita.idCita) {
-            $scope.citaSeleccionada = null;
-          }
-          $scope.cargarCitas();
-        })
-        .catch(function (err) {
-          $scope.error = (err.data && err.data.mensaje) || 'Error al cancelar la cita';
         })
         .finally(function () {
           $scope.cargando = false;

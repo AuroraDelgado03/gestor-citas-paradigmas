@@ -1,6 +1,7 @@
 'use strict';
 
 const Database = require('../config/database');
+const Doctor = require('../models/Doctor');
 const CitaMedica = require('../models/CitaMedica');
 
 class CitaMedicaService {
@@ -44,21 +45,12 @@ class CitaMedicaService {
     }
 
     // 3. Validación de Horario Laboral del Doctor
-    const zonaClinica = 'America/Mexico_City';
-    const dia = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: zonaClinica }).format(fechaCita);
-    const diaSemana = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(dia);
-    const horaMinutosCita = new Intl.DateTimeFormat('en-GB', {
-      timeStyle: 'medium', timeZone: zonaClinica,
-    }).format(fechaCita);
-
-    const horarios = await Database.query(
-      `SELECT * FROM horarios_doctor 
-       WHERE id_doctor = ? AND dia_semana = ? 
-       AND ? >= hora_inicio AND ADDTIME(?, '00:30:00') <= hora_fin`,
-      [idDoctor, diaSemana, horaMinutosCita, horaMinutosCita]
+    const horarioSemanal = await Database.query(
+      'SELECT dia_semana, hora_inicio, hora_fin FROM horarios_doctor WHERE id_doctor = ?',
+      [idDoctor]
     );
-
-    if (!horarios || horarios.length === 0) {
+    const doctor = new Doctor({ idUsuario: Number(idDoctor), horarioSemanal });
+    if (!doctor.agenda.estaEnHorarioLaboral(fechaCita)) {
       const err = new Error('El horario solicitado está fuera del horario laboral del doctor');
       err.statusCode = 400;
       throw err;
@@ -125,19 +117,21 @@ class CitaMedicaService {
       [idCita, idPaciente, idPaciente]
     );
     if (!cita) throw Object.assign(new Error('Cita no encontrada'), { statusCode: 404 });
-    if (!['AGENDADA/PENDIENTE DE PAGO', 'PAGADA'].includes(cita.estado)) {
-      throw Object.assign(new Error('Solo se pueden cancelar citas activas'), { statusCode: 409 });
-    }
-    if (new Date(cita.fecha_hora).getTime() - Date.now() < 48 * 60 * 60 * 1000) {
-      throw Object.assign(new Error('La cancelación ordinaria requiere al menos 48 horas de anticipación'), { statusCode: 400 });
-    }
+    const canceladaPor = idRecepcionista ? 'RECEPCIONISTA' : 'PACIENTE';
+    const motivo = 'Cancelación ordinaria';
+    const citaMedica = new CitaMedica({
+      estado: cita.estado,
+      fechaHora: cita.fecha_hora,
+      montoAnticipo: cita.monto_anticipo,
+    });
+    citaMedica.cancelar({ canceladaPor, motivo, ordinaria: true });
 
     const result = await Database.query(
       `UPDATE citas_medicas
-       SET estado = 'CANCELADA', cancelada_por = ?, motivo_cancelacion = 'Cancelación ordinaria',
-           id_recepcionista = COALESCE(?, id_recepcionista), reembolso = monto_anticipo
+       SET estado = ?, cancelada_por = ?, motivo_cancelacion = ?,
+           id_recepcionista = COALESCE(?, id_recepcionista), reembolso = ?
        WHERE id_cita = ? AND estado = ?`,
-      [idRecepcionista ? 'RECEPCIONISTA' : 'PACIENTE', idRecepcionista, idCita, cita.estado]
+      [citaMedica.estado, canceladaPor, motivo, idRecepcionista, citaMedica.reembolso, idCita, cita.estado]
     );
     if (!result.affectedRows) {
       throw Object.assign(new Error('El estado de la cita cambió. Consulta la cita e inténtalo de nuevo'), { statusCode: 409 });
@@ -157,29 +151,25 @@ class CitaMedicaService {
     if (!rows || rows.length === 0) throw Object.assign(new Error('Cita no encontrada'), { statusCode: 404 });
 
     const citaData = rows[0];
-    if (!['AGENDADA/PENDIENTE DE PAGO', 'PAGADA'].includes(citaData.estado)) {
-      throw Object.assign(new Error('Solo se pueden cancelar citas activas'), { statusCode: 409 });
-    }
-    const ahora = new Date();
-    const fechaCita = new Date(citaData.fecha_hora);
-    const horasRestantes = (fechaCita.getTime() - ahora.getTime()) / (1000 * 60 * 60);
-
-    let reembolso = 0.0;
-    if (canceladaPor === 'DOCTOR' || horasRestantes >= 48) {
-      reembolso = citaData.monto_anticipo;
-    }
+    const cita = new CitaMedica({
+      estado: citaData.estado,
+      fechaHora: citaData.fecha_hora,
+      montoAnticipo: citaData.monto_anticipo,
+    });
+    const justificacion = motivo.trim();
+    cita.cancelar({ canceladaPor, motivo: justificacion });
 
     const result = await Database.query(
       `UPDATE citas_medicas
-       SET estado = 'CANCELADA', cancelada_por = ?, motivo_cancelacion = ?, id_recepcionista = ?, reembolso = ?
+       SET estado = ?, cancelada_por = ?, motivo_cancelacion = ?, id_recepcionista = ?, reembolso = ?
        WHERE id_cita = ? AND estado = ?`,
-      [canceladaPor, motivo.trim(), idRecepcionista, reembolso, idCita, citaData.estado]
+      [cita.estado, canceladaPor, justificacion, idRecepcionista, cita.reembolso, idCita, citaData.estado]
     );
     if (!result.affectedRows) {
       throw Object.assign(new Error('El estado de la cita cambió'), { statusCode: 409 });
     }
 
-    return { mensaje: 'Cancelación procesada exitosamente', reembolso };
+    return { mensaje: 'Cancelación procesada exitosamente', reembolso: cita.reembolso ? citaData.monto_anticipo : 0 };
   }
 
   /**
@@ -193,9 +183,9 @@ class CitaMedicaService {
     cita.liquidarPagoRestante();
 
     const result = await Database.query(
-      `UPDATE citas_medicas SET estado = 'PAGADA', id_recepcionista = ?
-       WHERE id_cita = ? AND estado = 'AGENDADA/PENDIENTE DE PAGO'`,
-      [idRecepcionista, idCita]
+      `UPDATE citas_medicas SET estado = ?, id_recepcionista = ?
+       WHERE id_cita = ? AND estado = ?`,
+      [cita.estado, idRecepcionista, idCita, rows[0].estado]
     );
     if (!result.affectedRows) {
       throw Object.assign(new Error('El estado de la cita cambió'), { statusCode: 409 });

@@ -34,9 +34,15 @@ angular.module('gestorCitasApp').factory('CitaService', ['$http', 'API_URL', 'Au
     registrarPacienteRecepcion: function(datosPaciente) {
       return $http.post(API_BASE + '/recepcion/pacientes', datosPaciente, config());
     },
+    consultarCatalogo: function(rol) {
+      return $http.get(API_BASE + '/recepcion/catalogos/' + rol, config());
+    },
     // Consultar doctores por especialidad
     consultarDoctores: function(especialidadId) {
       return $http.get(API_BASE + '/recepcion/catalogos/doctores', config({ especialidadId: especialidadId }));
+    },
+    consultarDisponibilidad: function(idDoctor, fecha) {
+      return $http.get(API_BASE + '/recepcion/disponibilidad/' + idDoctor, config({ fecha: fecha }));
     },
     // Consultar horarios de un doctor
     consultarHorariosDoctor: function(idDoctor) {

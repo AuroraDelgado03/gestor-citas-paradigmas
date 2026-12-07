@@ -2,6 +2,9 @@
 
 const crypto = require('crypto');
 const Database = require('../config/database');
+const Doctor = require('../models/Doctor');
+const Paciente = require('../models/Paciente');
+const Recepcionista = require('../models/Recepcionista');
 const Usuario = require('../models/Usuario');
 const DirectorGeneral = require('../models/DirectorGeneral');
 const AdministradorArea = require('../models/AdministradorArea');
@@ -49,21 +52,30 @@ class AuthService {
         areaEspecialidad: row.admin_especialidad || '',
       });
     }
+    if (row.rol === 'DOCTOR') {
+      return new Doctor({
+        ...base,
+        idEspecialidad: row.doctor_id_especialidad,
+        especialidad: row.doctor_especialidad,
+        cedulaProfesional: row.cedula_profesional,
+      });
+    }
+    if (row.rol === 'RECEPCIONISTA') {
+      return new Recepcionista({
+        ...base,
+        idEspecialidad: row.recep_id_especialidad,
+        permisoCancelacionEspecial: row.permiso_cancelacion_especial,
+      });
+    }
+    if (row.rol === 'PACIENTE') {
+      return new Paciente({ ...base, curp: row.curp });
+    }
     return new Usuario(base);
   }
 
   static #perfilDesdeRow(row) {
     const perfil = AuthService.#instanciarRol(row).toJSON();
-    if (row.rol === 'DOCTOR') {
-      perfil.idEspecialidad = row.doctor_id_especialidad;
-      perfil.especialidad = row.doctor_especialidad;
-      perfil.cedulaProfesional = row.cedula_profesional;
-    } else if (row.rol === 'RECEPCIONISTA') {
-      perfil.idEspecialidad = row.recep_id_especialidad;
-      perfil.permisoCancelacionEspecial = Boolean(row.permiso_cancelacion_especial);
-    } else if (row.rol === 'PACIENTE') {
-      perfil.curp = row.curp;
-    }
+    if (row.rol === 'PACIENTE') perfil.curp = row.curp;
     return perfil;
   }
 
@@ -125,10 +137,10 @@ class AuthService {
   }
 
   static async registrarPacientePropio(datos) {
-    const paciente = new Usuario({ ...datos, rol: 'PACIENTE' });
+    const paciente = new Paciente(datos);
     paciente.validarDatosBasicos();
 
-    const curp = datos.curp ? String(datos.curp).trim().toUpperCase() : '';
+    const curp = paciente.curp;
     if (!curp || curp.length !== 18) {
       throw Object.assign(new Error('La CURP es obligatoria y debe tener 18 caracteres'), { statusCode: 400 });
     }

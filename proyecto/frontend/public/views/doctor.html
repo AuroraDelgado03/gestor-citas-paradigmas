@@ -39,7 +39,9 @@
 
   <!-- Panel Derecho: Formulario de consulta + expediente -->
   <div class="card agenda-consulta" ng-if="citaSeleccionada">
-    <div class="card-header">
+    <div class="card-header consulta-header">
+      <button type="button" class="btn btn-secondary consulta-cerrar"
+        ng-click="cerrarConsulta()" ng-disabled="cargando" aria-label="Volver a la agenda">×</button>
       <h2 class="card-title">Registrar Consulta</h2>
       <p class="card-subtitle">Paciente: <strong>{{ citaSeleccionada.nombrePaciente }}</strong></p>
     </div>
@@ -94,12 +96,6 @@
         <div class="form-actions">
           <button type="submit" class="btn btn-primary" ng-disabled="cargando">
             Guardar Consulta
-          </button>
-          <button type="button" class="btn btn-secondary" ng-click="citaSeleccionada = null">
-            Cerrar consulta
-          </button>
-          <button type="button" class="btn btn-danger" ng-click="cancelarCita(citaSeleccionada)" ng-disabled="cargando">
-            Cancelar cita
           </button>
         </div>
       </form>

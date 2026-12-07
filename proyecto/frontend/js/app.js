@@ -3,9 +3,37 @@
 angular
   .module('gestorCitasApp', ['ngRoute'])
   .constant('API_URL', 'http://localhost:3000/api')
+  .factory('sesionExpiradaInterceptor', [
+    '$injector',
+    '$location',
+    '$q',
+    'API_URL',
+    function ($injector, $location, $q, API_URL) {
+      return {
+        responseError: function (error) {
+          const solicitud = error.config;
+          if (error.status === 401 && solicitud && solicitud.url.startsWith(API_URL + '/')) {
+            const encabezados = solicitud.headers || {};
+            const autorizacion = encabezados.Authorization || encabezados.authorization;
+            if (autorizacion) {
+              const auth = $injector.get('AuthService');
+              const tokenActual = auth.getToken();
+              if (tokenActual && autorizacion === 'Bearer ' + tokenActual) {
+                auth.limpiarSesion();
+                $location.path('/login').search({}).replace();
+              }
+            }
+          }
+          return $q.reject(error);
+        },
+      };
+    },
+  ])
   .config([
     '$routeProvider',
-    function ($routeProvider) {
+    '$httpProvider',
+    function ($routeProvider, $httpProvider) {
+      $httpProvider.interceptors.push('sesionExpiradaInterceptor');
       $routeProvider
         .when('/director', {
           templateUrl: 'public/views/director.html',
@@ -18,22 +46,22 @@ angular
           roles: ['ADMIN_AREA'],
         })
         .when('/doctor', {
-          templateUrl: 'public/views/doctor.html?v=2',
+          templateUrl: 'public/views/doctor.html?v=3',
           controller: 'DoctorController',
           roles: ['DOCTOR'],
         })
         .when('/recepcionista', {
-          templateUrl: 'public/views/recepcionista.html',
+          templateUrl: 'public/views/recepcionista.html?v=4',
           controller: 'RecepcionistaController',
           roles: ['RECEPCIONISTA'],
         })
         .when('/paciente', {
-          templateUrl: 'public/views/paciente.html',
+          templateUrl: 'public/views/paciente.html?v=4',
           controller: 'PacienteController',
           roles: ['PACIENTE'],
         })
         .when('/:modo', {
-          templateUrl: 'public/views/acceso.html?v=7',
+          templateUrl: 'public/views/acceso.html?v=9',
           controller: 'AuthController',
           publico: true,
           reloadOnUrl: false,

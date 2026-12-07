@@ -20,11 +20,5 @@ angular.module('gestorCitasApp').service('DoctorService', [
     this.registrarConsulta = function (datos) {
       return $http.post(API_URL + '/doctor/consulta', datos, configAuth()).then((res) => res.data);
     };
-
-    this.cancelarCita = function (idCita, motivoCancelacion) {
-      return $http
-        .put(API_URL + '/doctor/citas/' + idCita + '/cancelar', { motivoCancelacion: motivoCancelacion }, configAuth())
-        .then((res) => res.data);
-    };
   },
 ]);

@@ -12,27 +12,6 @@ class UsuarioService {
     );
   }
 
-  static async crearCuentaDirector(datos) {
-    const director = new DirectorGeneral(datos);
-    director.crearCuentaPropia();
-
-    const passwordHash = Usuario.hashPassword(datos.password);
-    const existentes = await Database.query('SELECT id_usuario FROM usuarios WHERE correo = ? LIMIT 1', [
-      director.correo,
-    ]);
-    if (existentes.length > 0) {
-      throw Object.assign(new Error('El correo ya está registrado'), { statusCode: 409 });
-    }
-
-    const result = await Database.query(
-      `INSERT INTO usuarios (nombre, correo, telefono, password_hash, rol)
-       VALUES (?, ?, ?, ?, 'DIRECTOR_GENERAL')`,
-      [director.nombre, director.correo, director.telefono, passwordHash]
-    );
-    director.idUsuario = result.insertId;
-    return director.toJSON();
-  }
-
   static async registrarAdministradorArea(directorAuth, datos) {
     const idEspecialidad = Number(datos.idEspecialidad);
     const especialidades = await Database.query(

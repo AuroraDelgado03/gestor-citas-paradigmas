@@ -58,24 +58,6 @@ class DoctorController {
       next(err);
     }
   }
-
-  /**
-   * PUT /api/doctor/citas/:idCita/cancelar
-   * Cancela una cita pendiente por parte del doctor.
-   * Body: { motivoCancelacion }
-   */
-  static async cancelarCita(req, res, next) {
-    try {
-      const idDoctor = req.usuario.idUsuario;
-      const idCita = Number(req.params.idCita);
-      const { motivoCancelacion } = req.body;
-
-      await ConsultaMedicaService.cancelarCita(idCita, idDoctor, motivoCancelacion);
-      res.json({ ok: true, mensaje: 'Cita cancelada correctamente' });
-    } catch (err) {
-      next(err);
-    }
-  }
 }
 
 module.exports = DoctorController;

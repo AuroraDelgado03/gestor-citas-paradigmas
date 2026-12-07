@@ -25,13 +25,6 @@ class ConsultaMedicaService {
     const idConsulta = await ConsultaMedica.crear(datos);
     return { idConsulta };
   }
-
-  /**
-   * Cancela una cita pendiente por parte del doctor.
-   */
-  static async cancelarCita(idCita, idDoctor, motivoCancelacion) {
-    return Doctor.cancelarCita(idCita, idDoctor, motivoCancelacion);
-  }
 }
 
 module.exports = ConsultaMedicaService;
