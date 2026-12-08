@@ -3,20 +3,23 @@
 const Usuario = require('./Usuario');
 
 class Recepcionista extends Usuario {
+  #idEspecialidad;
+  #permisoCancelacionEspecial;
+
   constructor({ idUsuario, nombre, correo, telefono, password, idEspecialidad = null, permisoCancelacionEspecial = false, activo = true }) {
     super({ idUsuario, nombre, correo, telefono, password, rol: 'RECEPCIONISTA', activo });
-    this._idEspecialidad = idEspecialidad;
-    this._permisoCancelacionEspecial = Boolean(permisoCancelacionEspecial);
+    this.#idEspecialidad = idEspecialidad;
+    this.#permisoCancelacionEspecial = Boolean(permisoCancelacionEspecial);
   }
 
-  get idEspecialidad() { return this._idEspecialidad; }
-  get permisoCancelacionEspecial() { return this._permisoCancelacionEspecial; }
+  get idEspecialidad() { return this.#idEspecialidad; }
+  get permisoCancelacionEspecial() { return this.#permisoCancelacionEspecial; }
 
   toJSON() {
     return {
       ...super.toJSON(),
-      idEspecialidad: this._idEspecialidad,
-      permisoCancelacionEspecial: this._permisoCancelacionEspecial,
+      idEspecialidad: this.#idEspecialidad,
+      permisoCancelacionEspecial: this.#permisoCancelacionEspecial,
     };
   }
 }

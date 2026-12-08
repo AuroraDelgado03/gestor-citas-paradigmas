@@ -5,10 +5,18 @@ const Database = require('../config/database');
 const AuthService = require('../services/AuthService');
 
 class RecepcionistaController {
-  static async consultarPacientes(_req, res) {
+  constructor() {
+    this.consultarPacientes = this.consultarPacientes.bind(this);
+    this.registrarPaciente = this.registrarPaciente.bind(this);
+    this.consultarDoctoresPorEspecialidad = this.consultarDoctoresPorEspecialidad.bind(this);
+    this.consultarDisponibilidad = this.consultarDisponibilidad.bind(this);
+    this.consultarHorariosDoctor = this.consultarHorariosDoctor.bind(this);
+  }
+
+  async consultarPacientes(_req, res) {
     try {
       const usuarios = await Database.query(
-        'SELECT id_usuario AS idUsuario, nombre, correo FROM usuarios WHERE rol = ? AND activo = 1 ORDER BY nombre, id_usuario',
+        'SELECT id_usuario AS idUsuario, nombre, correo, telefono FROM usuarios WHERE rol = ? AND activo = 1 ORDER BY nombre, id_usuario',
         ['PACIENTE']
       );
       res.json({ ok: true, usuarios });
@@ -18,7 +26,7 @@ class RecepcionistaController {
   }
 
   // POST /api/recepcion/pacientes (Registro manual de paciente en recepción)
-  static async registrarPaciente(req, res) {
+  async registrarPaciente(req, res) {
     try {
       const paciente = await AuthService.registrarPacientePropio(req.body);
       res.status(201).json({ ok: true, mensaje: 'Paciente registrado exitosamente por Recepción', paciente });
@@ -31,7 +39,7 @@ class RecepcionistaController {
   }
 
   // GET /api/recepcion/catalogos/doctores?especialidadId=X
-  static async consultarDoctoresPorEspecialidad(req, res) {
+  async consultarDoctoresPorEspecialidad(req, res) {
     try {
       const { especialidadId } = req.query;
       let query = `
@@ -55,7 +63,7 @@ class RecepcionistaController {
     }
   }
 
-  static async consultarDisponibilidad(req, res) {
+  async consultarDisponibilidad(req, res) {
     try {
       const bloques = await AgendaService.consultarDisponibilidad(req.params.idDoctor, req.query.fecha);
       res.json({ ok: true, bloques });
@@ -65,7 +73,7 @@ class RecepcionistaController {
   }
 
   // GET /api/recepcion/horarios-doctor/:idDoctor
-  static async consultarHorariosDoctor(req, res) {
+  async consultarHorariosDoctor(req, res) {
     try {
       const { idDoctor } = req.params;
       const horarios = await Database.query(
@@ -82,4 +90,4 @@ class RecepcionistaController {
   }
 }
 
-module.exports = RecepcionistaController;
+module.exports = new RecepcionistaController();

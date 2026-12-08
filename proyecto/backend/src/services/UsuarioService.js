@@ -6,13 +6,23 @@ const DirectorGeneral = require('../models/DirectorGeneral');
 const AdministradorArea = require('../models/AdministradorArea');
 
 class UsuarioService {
-  static async listarEspecialidades() {
+  constructor() {
+    this.listarEspecialidades = this.listarEspecialidades.bind(this);
+    this.registrarAdministradorArea = this.registrarAdministradorArea.bind(this);
+    this.listarAdministradoresArea = this.listarAdministradoresArea.bind(this);
+    this.registrarDoctor = this.registrarDoctor.bind(this);
+    this.registrarRecepcionista = this.registrarRecepcionista.bind(this);
+    this.registrarPacientePorAdmin = this.registrarPacientePorAdmin.bind(this);
+    this.listarPersonalPorArea = this.listarPersonalPorArea.bind(this);
+  }
+
+  async listarEspecialidades() {
     return Database.query(
       'SELECT id_especialidad AS idEspecialidad, nombre, descripcion FROM especialidades WHERE activa = 1 ORDER BY nombre'
     );
   }
 
-  static async registrarAdministradorArea(directorAuth, datos) {
+  async registrarAdministradorArea(directorAuth, datos) {
     const idEspecialidad = Number(datos.idEspecialidad);
     const especialidades = await Database.query(
       'SELECT id_especialidad AS idEspecialidad, nombre FROM especialidades WHERE id_especialidad = ? AND activa = 1 LIMIT 1',
@@ -60,7 +70,7 @@ class UsuarioService {
     }
   }
 
-  static async listarAdministradoresArea() {
+  async listarAdministradoresArea() {
     return Database.query(
       `SELECT u.id_usuario AS idUsuario, u.nombre, u.correo, u.telefono, u.rol, u.activo,
               e.id_especialidad AS idEspecialidad, e.nombre AS areaEspecialidad
@@ -71,7 +81,7 @@ class UsuarioService {
     );
   }
 
-  static async registrarDoctor(adminAuth, datos) {
+  async registrarDoctor(adminAuth, datos) {
     const admin = new AdministradorArea(adminAuth);
     const payload = admin.registrarDoctor(datos);
     const passwordHash = Usuario.hashPassword(datos.password);
@@ -135,7 +145,7 @@ class UsuarioService {
     }
   }
 
-  static async registrarRecepcionista(adminAuth, datos) {
+  async registrarRecepcionista(adminAuth, datos) {
     const admin = new AdministradorArea(adminAuth);
     const payload = admin.registrarRecepcionista(datos);
     const passwordHash = Usuario.hashPassword(datos.password);
@@ -178,7 +188,7 @@ class UsuarioService {
     }
   }
 
-  static async registrarPacientePorAdmin(adminAuth, datos) {
+  async registrarPacientePorAdmin(adminAuth, datos) {
     const admin = new AdministradorArea(adminAuth);
     const payload = admin.registrarPaciente(datos);
     const passwordHash = Usuario.hashPassword(datos.password);
@@ -224,7 +234,7 @@ class UsuarioService {
     }
   }
 
-  static async listarPersonalPorArea(idEspecialidad) {
+  async listarPersonalPorArea(idEspecialidad) {
     const doctores = await Database.query(
       `SELECT u.id_usuario AS idUsuario, u.nombre, u.correo, u.telefono,
               d.cedula_profesional AS cedulaProfesional, e.nombre AS especialidad
@@ -257,4 +267,4 @@ class UsuarioService {
   }
 }
 
-module.exports = UsuarioService;
+module.exports = new UsuarioService();

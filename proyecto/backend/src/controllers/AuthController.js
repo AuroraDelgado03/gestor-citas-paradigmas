@@ -4,7 +4,15 @@ const AuthService = require('../services/AuthService');
 const UsuarioService = require('../services/UsuarioService');
 
 class AuthController {
-  static async login(req, res, next) {
+  constructor() {
+    this.login = this.login.bind(this);
+    this.logout = this.logout.bind(this);
+    this.registroPaciente = this.registroPaciente.bind(this);
+    this.perfil = this.perfil.bind(this);
+    this.listarEspecialidades = this.listarEspecialidades.bind(this);
+  }
+
+  async login(req, res, next) {
     try {
       const { correo, password } = req.body;
       const sesion = await AuthService.iniciarSesion(correo, password);
@@ -14,7 +22,7 @@ class AuthController {
     }
   }
 
-  static async logout(req, res, next) {
+  async logout(req, res, next) {
     try {
       await AuthService.cerrarSesion(req.token);
       res.json({ ok: true, mensaje: 'Sesión cerrada correctamente' });
@@ -23,7 +31,7 @@ class AuthController {
     }
   }
 
-  static async registroPaciente(req, res, next) {
+  async registroPaciente(req, res, next) {
     try {
       const paciente = await AuthService.registrarPacientePropio(req.body);
       res.status(201).json({ ok: true, usuario: paciente });
@@ -32,11 +40,11 @@ class AuthController {
     }
   }
 
-  static async perfil(req, res) {
+  async perfil(req, res) {
     res.json({ ok: true, usuario: req.usuario });
   }
 
-  static async listarEspecialidades(_req, res, next) {
+  async listarEspecialidades(_req, res, next) {
     try {
       const especialidades = await UsuarioService.listarEspecialidades();
       res.json({ ok: true, especialidades });
@@ -46,4 +54,4 @@ class AuthController {
   }
 }
 
-module.exports = AuthController;
+module.exports = new AuthController();

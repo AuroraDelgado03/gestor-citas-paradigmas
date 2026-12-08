@@ -3,11 +3,14 @@
 const ConsultaMedicaService = require('../services/ConsultaMedicaService');
 
 class DoctorController {
-  /**
-   * GET /api/doctor/citas-pendientes
-   * Devuelve citas pendientes del doctor autenticado.
-   */
-  static async obtenerCitasPendientes(req, res, next) {
+  constructor() {
+    this.obtenerCitasPendientes = this.obtenerCitasPendientes.bind(this);
+    this.obtenerExpediente = this.obtenerExpediente.bind(this);
+    this.registrarConsulta = this.registrarConsulta.bind(this);
+  }
+
+  // GET /api/doctor/citas-pendientes
+  async obtenerCitasPendientes(req, res, next) {
     try {
       const idDoctor = req.usuario.idUsuario;
       const citas = await ConsultaMedicaService.obtenerCitasPendientes(idDoctor);
@@ -17,11 +20,8 @@ class DoctorController {
     }
   }
 
-  /**
-   * GET /api/doctor/expediente/:idPaciente
-   * Devuelve el historial clínico de un paciente (solo doctores autorizados).
-   */
-  static async obtenerExpediente(req, res, next) {
+  // GET /api/doctor/expediente/:idPaciente
+  async obtenerExpediente(req, res, next) {
     try {
       const idDoctor = req.usuario.idUsuario;
       const idPaciente = Number(req.params.idPaciente);
@@ -32,13 +32,8 @@ class DoctorController {
     }
   }
 
-  /**
-   * POST /api/doctor/consulta
-   * Registra una consulta médica y pasa la cita a REALIZADA.
-   * Body: { idCita, motivo, diagnostico, observaciones?,
-   *         recetaMedicamentos?, recetaDosis?, recetaIndicaciones? }
-   */
-  static async registrarConsulta(req, res, next) {
+  // POST /api/doctor/consulta
+  async registrarConsulta(req, res, next) {
     try {
       const idDoctor = req.usuario.idUsuario;
       const { idCita, motivo, diagnostico, observaciones,
@@ -60,4 +55,4 @@ class DoctorController {
   }
 }
 
-module.exports = DoctorController;
+module.exports = new DoctorController();

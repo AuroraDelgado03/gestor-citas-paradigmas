@@ -3,7 +3,14 @@
 const UsuarioService = require('../services/UsuarioService');
 
 class AdministradorAreaController {
-  static async registrarDoctor(req, res, next) {
+  constructor() {
+    this.registrarDoctor = this.registrarDoctor.bind(this);
+    this.registrarRecepcionista = this.registrarRecepcionista.bind(this);
+    this.registrarPaciente = this.registrarPaciente.bind(this);
+    this.listarPersonal = this.listarPersonal.bind(this);
+  }
+
+  async registrarDoctor(req, res, next) {
     try {
       const doctor = await UsuarioService.registrarDoctor(req.usuario, req.body);
       res.status(201).json({ ok: true, doctor });
@@ -12,7 +19,7 @@ class AdministradorAreaController {
     }
   }
 
-  static async registrarRecepcionista(req, res, next) {
+  async registrarRecepcionista(req, res, next) {
     try {
       const recepcionista = await UsuarioService.registrarRecepcionista(req.usuario, req.body);
       res.status(201).json({ ok: true, recepcionista });
@@ -21,7 +28,7 @@ class AdministradorAreaController {
     }
   }
 
-  static async registrarPaciente(req, res, next) {
+  async registrarPaciente(req, res, next) {
     try {
       const paciente = await UsuarioService.registrarPacientePorAdmin(req.usuario, req.body);
       res.status(201).json({ ok: true, paciente });
@@ -30,7 +37,7 @@ class AdministradorAreaController {
     }
   }
 
-  static async listarPersonal(req, res, next) {
+  async listarPersonal(req, res, next) {
     try {
       const personal = await UsuarioService.listarPersonalPorArea(req.usuario.idEspecialidad);
       res.json({ ok: true, ...personal });
@@ -40,4 +47,4 @@ class AdministradorAreaController {
   }
 }
 
-module.exports = AdministradorAreaController;
+module.exports = new AdministradorAreaController();

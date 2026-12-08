@@ -4,10 +4,13 @@ const Database = require('../config/database');
 const AgendaMedico = require('../models/AgendaMedico');
 
 class AgendaService {
-  /**
-   * Obtiene la agenda completa de un doctor: sus horarios laborales y sus citas activas.
-   */
-  static async obtenerAgendaDoctor(idDoctor) {
+  constructor() {
+    this.obtenerAgendaDoctor = this.obtenerAgendaDoctor.bind(this);
+    this.consultarDisponibilidad = this.consultarDisponibilidad.bind(this);
+  }
+
+  // Obtiene la agenda completa de un doctor: sus horarios laborales y sus citas activas.
+  async obtenerAgendaDoctor(idDoctor) {
     // 1. Consultar horario semanal de trabajo del doctor
     const horarios = await Database.query(
       `SELECT id_horario, dia_semana, hora_inicio, hora_fin 
@@ -33,10 +36,8 @@ class AgendaService {
     });
   }
 
-  /**
-   * Consulta los bloques disponibles de un doctor para una fecha determinada.
-   */
-  static async consultarDisponibilidad(idDoctor, fechaStr) {
+  // Consulta los bloques disponibles de un doctor para una fecha determinada.
+  async consultarDisponibilidad(idDoctor, fechaStr) {
     const mediodia = new Date(`${fechaStr}T12:00:00Z`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr) || !Number.isFinite(+mediodia) ||
         mediodia.toISOString().slice(0, 10) !== fechaStr) {
@@ -83,4 +84,4 @@ class AgendaService {
   }
 }
 
-module.exports = AgendaService;
+module.exports = new AgendaService();

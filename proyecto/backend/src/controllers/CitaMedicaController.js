@@ -1,10 +1,29 @@
 'use strict';
 
 const CitaMedicaService = require('../services/CitaMedicaService');
+const PagoSimuladoService = require('../services/PagoSimuladoService');
 
 class CitaMedicaController {
+  constructor() {
+    this.agendarCita = this.agendarCita.bind(this);
+    this.cancelarPorPaciente = this.cancelarPorPaciente.bind(this);
+    this.cancelarPorRecepcion = this.cancelarPorRecepcion.bind(this);
+    this.cancelarEspecial = this.cancelarEspecial.bind(this);
+    this.registrarPago = this.registrarPago.bind(this);
+  }
+
+  async verificarReferencia(req, res, next) {
+    try {
+      const { referenciaBancaria, monto, montoAnticipo } = req.body || {};
+      const pago = await PagoSimuladoService.verificar(referenciaBancaria, monto ?? montoAnticipo);
+      res.json({ ok: true, pago });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // POST /api/citas
-  static async agendarCita(req, res) {
+  async agendarCita(req, res) {
     try {
       const { idPaciente, idDoctor, fechaHora, referenciaBancaria, montoAnticipo, montoTotal } = req.body;
       const idRecepcionista = req.usuario?.rol === 'RECEPCIONISTA' ? req.usuario.idUsuario : null;
@@ -23,7 +42,7 @@ class CitaMedicaController {
 
       res.status(201).json({
         ok: true,
-        mensaje: 'Cita agendada exitosamente en estado AGENDADA/PENDIENTE DE PAGO',
+        mensaje: 'Cita agendada. Anticipo simulado verificado.',
         cita: nuevaCita
       });
     } catch (error) {
@@ -32,7 +51,7 @@ class CitaMedicaController {
   }
 
   // PUT /api/citas/:id/cancelar-paciente
-  static async cancelarPorPaciente(req, res) {
+  async cancelarPorPaciente(req, res) {
     try {
       const { id } = req.params;
       const idPaciente = req.usuario.idUsuario; // Obtenido del middleware de autenticación
@@ -44,7 +63,7 @@ class CitaMedicaController {
     }
   }
 
-  static async cancelarPorRecepcion(req, res) {
+  async cancelarPorRecepcion(req, res) {
     try {
       const resultado = await CitaMedicaService.cancelarOrdinaria(req.params.id, {
         idRecepcionista: req.usuario.idUsuario,
@@ -56,7 +75,7 @@ class CitaMedicaController {
   }
 
   // PUT /api/citas/:id/cancelar-especial
-  static async cancelarEspecial(req, res) {
+  async cancelarEspecial(req, res) {
     try {
       const { id } = req.params;
       if (!req.usuario.permisoCancelacionEspecial) {
@@ -72,13 +91,23 @@ class CitaMedicaController {
     }
   }
 
+  async consultarResumenPago(req, res, next) {
+    try {
+      const cita = await CitaMedicaService.consultarResumenPago(req.params.id);
+      res.json({ ok: true, cita });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // PUT /api/citas/:id/pagar
-  static async registrarPago(req, res) {
+  async registrarPago(req, res) {
     try {
       const { id } = req.params;
       const idRecepcionista = req.usuario.idUsuario;
 
-      const resultado = await CitaMedicaService.registrarPagoRestante(id, idRecepcionista);
+      const { metodo, referenciaBancaria } = req.body || {};
+      const resultado = await CitaMedicaService.registrarPagoRestante(id, idRecepcionista, { metodo, referenciaBancaria });
       res.status(200).json({ ok: true, ...resultado });
     } catch (error) {
       res.status(error.statusCode || 500).json({ ok: false, error: error.message });
@@ -86,4 +115,4 @@ class CitaMedicaController {
   }
 }
 
-module.exports = CitaMedicaController;
+module.exports = new CitaMedicaController();

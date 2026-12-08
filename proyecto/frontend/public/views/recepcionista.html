@@ -1,51 +1,93 @@
-<section>
-  <header class="page-heading">
-    <h1>Panel de Recepción y Control Operativo</h1>
-    <p class="subtitle">Agenda citas presenciales, registra pacientes y gestiona cobros o cancelaciones en ventanilla.</p>
+<section class="recepcion">
+  <header class="recepcion-encabezado">
+    <h1>Recepción</h1>
   </header>
 
-  <div class="alert alert-success" ng-if="mensajeExito">{{ mensajeExito }}</div>
-  <div class="alert alert-error" ng-if="mensajeError">{{ mensajeError }}</div>
+  <nav class="recepcion-nav" aria-label="Operaciones de recepción">
+    <button type="button" ng-click="abrirSeccion('agenda')"
+            ng-attr-aria-current="{{ recepcion.seccion === 'agenda' ? 'true' : 'false' }}">Agendar</button>
+    <button type="button" ng-click="abrirSeccion('cobro')"
+            ng-attr-aria-current="{{ recepcion.seccion === 'cobro' ? 'true' : 'false' }}">Cobrar</button>
+    <button type="button" ng-click="abrirSeccion('cancelacion')"
+            ng-attr-aria-current="{{ recepcion.seccion === 'cancelacion' ? 'true' : 'false' }}">Cancelar</button>
+    <button type="button" ng-click="abrirSeccion('paciente')"
+            ng-attr-aria-current="{{ recepcion.seccion === 'paciente' ? 'true' : 'false' }}">Nuevo paciente</button>
+  </nav>
 
-  <div class="grid-2">
-    <section class="card">
-      <div class="card-head">
-        <h3>Agendar cita</h3>
-        <span class="pill-tag">Consulta · $500 MXN</span>
-      </div>
+  <div class="recepcion-area">
+    <div class="alert alert-success" ng-if="mensajeExito" role="status">{{ mensajeExito }}</div>
+    <div class="alert alert-error" ng-if="mensajeError" role="alert">{{ mensajeError }}</div>
+
+    <section ng-show="recepcion.seccion === 'agenda'" aria-labelledby="recep-titulo-agenda">
+      <header class="recepcion-titulo">
+        <h2 id="recep-titulo-agenda">Agendar cita</h2>
+        <p>Consulta <strong>$500 MXN</strong></p>
+      </header>
       <form ng-submit="agendarCita()">
         <div class="form-group">
-          <label for="recep-paciente">Paciente</label>
+          <label for="recep-buscar-paciente">Buscar paciente</label>
+          <input id="recep-buscar-paciente" type="search" ng-model="busquedaPaciente"
+                 ng-change="filtrarPacientes()" placeholder="Nombre, correo o teléfono" autocomplete="off">
+          <small ng-if="cargandoPacientes" role="status">Cargando pacientes…</small>
+          <small ng-if="errorPacientes" role="alert">{{ errorPacientes }}</small>
+          <small ng-if="!cargandoPacientes && !errorPacientes && !pacientesFiltrados.length" role="status">
+            {{ busquedaPaciente ? 'No se encontraron pacientes con esa búsqueda.' : 'No hay pacientes registrados.' }}
+          </small>
+        </div>
+        <div class="form-group">
+          <label for="recep-paciente">Seleccionar paciente</label>
           <select id="recep-paciente" ng-model="nuevaCita.idPaciente"
-            ng-options="p.idUsuario as (p.nombre + ' · ' + p.correo) for p in pacientes" required>
+            ng-options="p.idUsuario as (p.nombre + ' · ' + p.correo + ' · ' + p.telefono) for p in pacientesFiltrados"
+            ng-disabled="cargandoPacientes || !pacientesFiltrados.length" required>
             <option value="">Selecciona un paciente</option>
           </select>
         </div>
-        <div class="form-group">
-          <label for="recep-doctor">Doctor</label>
-          <select id="recep-doctor" ng-model="nuevaCita.idDoctor" ng-change="consultarHorario()"
-                  ng-options="doc.id_doctor as (doc.nombre + ' · ' + doc.especialidad) for doc in doctores" required>
-            <option value="">Seleccionar doctor</option>
-          </select>
-        </div>
-        <div class="schedule-box" ng-if="horariosDoctor.length">
-          <span class="schedule-box-title">Horario laboral del doctor</span>
-          <div class="schedule-chips">
-            <span class="schedule-chip" ng-repeat="horario in horariosDoctor">
-              {{ dias[horario.dia_semana] }} · {{ horario.hora_inicio.slice(0, 5) }}–{{ horario.hora_fin.slice(0, 5) }}
-            </span>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="recep-especialidad">Especialidad médica</label>
+            <select id="recep-especialidad" ng-model="nuevaCita.especialidadId" ng-change="alCambiarEspecialidad()"
+                    ng-options="e.idEspecialidad as e.nombre for e in especialidades" required>
+              <option value="">Selecciona una especialidad</option>
+            </select>
+            <small ng-if="errorEspecialidades" role="alert">{{ errorEspecialidades }}</small>
           </div>
-        </div>
-        <div class="form-group">
-          <label for="recep-fecha">Fecha y hora</label>
-          <input id="recep-fecha" type="datetime-local" min="{{ fechaMinima }}" ng-model="nuevaCita.fechaHora" ng-model-options="{ allowInvalid: true }" ng-change="verificarFecha()" required>
-          <small class="field-hint" ng-if="!avisoFecha">Agenda con al menos 48 horas de anticipación.</small>
-          <small class="field-hint" ng-class="avisoFecha.ok ? 'field-hint-ok' : 'field-hint-error'" ng-if="avisoFecha">{{ avisoFecha.texto }}</small>
+          <div class="form-group">
+            <label for="recep-doctor">Doctor</label>
+            <select id="recep-doctor" ng-model="nuevaCita.idDoctor" ng-change="cargarDisponibilidad()"
+                    ng-options="doc.id_doctor as doc.nombre for doc in doctores"
+                    ng-disabled="!nuevaCita.especialidadId || cargandoDoctores" required>
+              <option value="">Selecciona un doctor</option>
+            </select>
+            <small ng-if="cargandoDoctores" role="status">Cargando doctores…</small>
+            <small ng-if="errorDoctores" role="alert">{{ errorDoctores }}</small>
+            <small ng-if="nuevaCita.especialidadId && !cargandoDoctores && !errorDoctores && !doctores.length">
+              No hay doctores disponibles para esta especialidad.
+            </small>
+          </div>
+          <div class="form-group">
+            <label for="recep-fecha">Fecha de la cita</label>
+            <input id="recep-fecha" type="date" ng-model="fechaConsulta" ng-change="cargarDisponibilidad()"
+                   ng-disabled="!nuevaCita.idDoctor" required>
+          </div>
+          <div class="form-group">
+            <label for="recep-horario">Horario (Ciudad de México)</label>
+            <select id="recep-horario" ng-model="nuevaCita.fechaHora"
+                    ng-options="b.fechaHora as (formatoHora(b.fechaHora) + ' · ' + b.estado) disable when b.estado !== 'Libre' for b in bloques"
+                    ng-disabled="cargandoDisponibilidad || !bloques.length" required>
+              <option value="">Selecciona un bloque de 30 minutos</option>
+            </select>
+            <small ng-if="cargandoDisponibilidad" role="status">Consultando horarios…</small>
+            <small ng-if="errorDisponibilidad" role="alert">{{ errorDisponibilidad }}</small>
+            <small ng-if="fechaConsulta && nuevaCita.idDoctor && !cargandoDisponibilidad && !errorDisponibilidad && !bloques.length">
+              El doctor no tiene jornada para esta fecha.
+            </small>
+          </div>
         </div>
         <div class="grid-2">
           <div class="form-group">
             <label for="recep-referencia">Referencia bancaria</label>
-            <input id="recep-referencia" type="text" maxlength="64" ng-model="nuevaCita.referenciaBancaria" placeholder="Ej. REF-102938" required>
+            <input id="recep-referencia" type="text" maxlength="64" ng-model="nuevaCita.referenciaBancaria" placeholder="Ej. SIM-100-002" required>
+            <small class="field-hint">Folio confirmado del banco simulado.</small>
           </div>
           <div class="form-group">
             <label for="recep-anticipo">Anticipo en MXN</label>
@@ -53,44 +95,105 @@
             <small class="field-hint">Mínimo $100 MXN (20%).</small>
           </div>
         </div>
-        <button class="btn btn-primary btn-block" type="submit" ng-disabled="agendando">Agendar cita</button>
+        <button class="btn btn-primary" type="submit" ng-disabled="agendando || !nuevaCita.fechaHora">Agendar cita</button>
       </form>
     </section>
 
-    <section class="card">
-      <div class="card-head">
-        <h3>Procesar Pago Restante (Caja)</h3>
-        <span class="pill-tag">Efectivo</span>
-      </div>
-      <p class="subtitle">Liquida el saldo pendiente en clínica para cambiar el estado de la cita a PAGADA.</p>
-      <form ng-submit="procesarPago()">
+    <section ng-show="recepcion.seccion === 'cobro'" aria-labelledby="recep-titulo-cobro">
+      <header class="recepcion-titulo">
+        <h2 id="recep-titulo-cobro">Cobrar saldo</h2>
+      </header>
+      <form class="recepcion-buscar-cita" ng-submit="consultarResumenPago()">
         <div class="form-group">
-          <label for="recep-pago-id">ID de la cita médica</label>
-          <input id="recep-pago-id" type="number" min="1" ng-model="pagoEnCaja.idCita" placeholder="Ej. 12" required>
+          <label for="recep-pago-id">Folio de la cita médica</label>
+          <input id="recep-pago-id" type="number" min="1" step="1" ng-model="pagoEnCaja.idCita"
+                 ng-change="limpiarResumenPago()" ng-disabled="registrandoPago" placeholder="Ej. 12" required>
         </div>
-        <button type="submit" class="btn btn-success btn-block">Registrar Pago en Efectivo (Liquidada)</button>
+        <button type="submit" class="btn btn-secondary" ng-disabled="buscandoCita || registrandoPago">
+          {{ buscandoCita ? 'Buscando cita…' : 'Consultar cita' }}
+        </button>
+      </form>
+      <p ng-if="errorResumenPago" class="alert alert-error" role="alert">{{ errorResumenPago }}</p>
+      <div class="recepcion-comprobante" ng-if="resumenPago" aria-live="polite">
+        <strong>Cita #{{ resumenPago.idCita }}</strong>
+        <div>{{ resumenPago.paciente }} · {{ resumenPago.especialidad }}</div>
+        <div>{{ resumenPago.doctor }} · {{ formatoFechaCita(resumenPago.fechaHora) }}</div>
+        <div>Estado: {{ resumenPago.estado }}</div>
+        <div>Total: {{ resumenPago.montoTotal | currency }} MXN · Anticipo: {{ resumenPago.montoAnticipo | currency }} MXN</div>
+        <div ng-if="resumenPago.puedePagar"><strong>Saldo a pagar: {{ resumenPago.saldo | currency }} MXN</strong></div>
+        <div ng-if="!resumenPago.puedePagar">Esta cita no admite un pago de saldo.</div>
+      </div>
+      <form ng-if="resumenPago.puedePagar" ng-submit="procesarPago()">
+        <div class="form-group">
+          <label for="recep-pago-metodo">Método de pago</label>
+          <select id="recep-pago-metodo" ng-model="pagoEnCaja.metodo" required>
+            <option value="">Selecciona un método</option>
+            <option value="TRANSFERENCIA">Transferencia</option>
+            <option value="EFECTIVO">Efectivo</option>
+            <option value="TARJETA_CREDITO">Tarjeta de crédito</option>
+            <option value="TARJETA_DEBITO">Tarjeta de débito</option>
+          </select>
+        </div>
+        <div class="form-group" ng-if="pagoEnCaja.metodo === 'TRANSFERENCIA'">
+          <label for="recep-pago-referencia">Referencia de transferencia</label>
+          <input id="recep-pago-referencia" type="text" maxlength="64" ng-model="pagoEnCaja.referenciaBancaria" placeholder="Ej. SIM-400-001" required>
+          <small class="field-hint">La referencia debe corresponder al saldo pendiente de la cita.</small>
+        </div>
+        <button type="submit" class="btn btn-primary" ng-disabled="registrandoPago || !pagoEnCaja.metodo">Registrar pago</button>
       </form>
 
-      <div style="border-top: 1px solid var(--border); margin: 1.4rem 0 1.2rem;"></div>
+    </section>
 
-      <h3>Cancelación ordinaria</h3>
-      <p class="subtitle">Con al menos 48 horas de anticipación, se registra el reembolso del anticipo.</p>
-      <form ng-submit="cancelarCita()">
+    <section ng-show="recepcion.seccion === 'cancelacion'" aria-labelledby="recep-titulo-cancelar">
+      <header class="recepcion-titulo">
+        <h2 id="recep-titulo-cancelar">Cancelar cita</h2>
+      </header>
+
+      <form ng-submit="procesarCancelacion()">
+        <fieldset class="recepcion-modalidad" ng-if="usuarioActual.permisoCancelacionEspecial">
+          <legend>Tipo de cancelación</legend>
+          <div class="recepcion-modalidad-opciones">
+            <label><input type="radio" name="tipoCancelacion" ng-model="recepcion.modoCancelacion"
+                          value="ordinaria" ng-disabled="cancelando"> Ordinaria</label>
+            <label><input type="radio" name="tipoCancelacion" ng-model="recepcion.modoCancelacion"
+                          value="especial" ng-disabled="cancelando"> Especial</label>
+          </div>
+        </fieldset>
+
+        <p class="recepcion-nota" ng-if="recepcion.modoCancelacion === 'ordinaria' || !usuarioActual.permisoCancelacionEspecial">
+          Con al menos 48 horas de anticipación, se reembolsa el anticipo.
+        </p>
+        <p class="recepcion-nota" ng-if="recepcion.modoCancelacion === 'especial' && usuarioActual.permisoCancelacionEspecial">
+          Permite cancelar dentro de las 48 horas. Indica quién solicitó la cancelación y el motivo.
+        </p>
+
         <div class="form-group">
           <label for="recep-folio">Folio de la cita</label>
           <input id="recep-folio" type="number" min="1" ng-model="cancelacion.idCita" placeholder="Ej. 16" required>
         </div>
-        <button class="btn btn-danger btn-block" type="submit" ng-disabled="cancelando">Cancelar cita</button>
+
+        <div ng-if="recepcion.modoCancelacion === 'especial' && usuarioActual.permisoCancelacionEspecial">
+          <div class="form-group">
+            <label for="ce-origen">Quién solicitó la cancelación</label>
+            <select id="ce-origen" ng-model="cancelacionEspecial.canceladaPor" required>
+              <option value="RECEPCIONISTA">Paciente o recepción</option>
+              <option value="DOCTOR">Doctor</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="ce-motivo">Motivo de la cancelación</label>
+            <textarea id="ce-motivo" ng-model="cancelacionEspecial.motivo" maxlength="255" rows="3" required></textarea>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-danger" ng-disabled="cancelando">Cancelar cita</button>
       </form>
     </section>
-  </div>
 
-  <div class="grid-2">
-    <section class="card">
-      <div class="card-head">
-        <h3>Registrar Nuevo Paciente</h3>
-        <span class="pill-tag">Ventanilla</span>
-      </div>
+    <section ng-show="recepcion.seccion === 'paciente'" aria-labelledby="recep-titulo-paciente">
+      <header class="recepcion-titulo">
+        <h2 id="recep-titulo-paciente">Registrar paciente</h2>
+      </header>
       <form ng-submit="registrarPaciente()">
         <div class="form-group">
           <label for="rp-nombre">Nombre completo</label>
@@ -116,33 +219,7 @@
             <input id="rp-password" type="password" minlength="6" ng-model="nuevoPaciente.password" required>
           </div>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Registrar Paciente</button>
-      </form>
-    </section>
-
-    <section class="card card-accent-warn" ng-if="usuarioActual.permisoCancelacionEspecial">
-      <div class="card-head">
-        <h3>Cancelación Especial por Recepción</h3>
-        <span class="pill-tag">Permiso especial</span>
-      </div>
-      <p class="subtitle">Permite cancelar citas fuera de plazo indicando origen y justificación.</p>
-      <form ng-submit="procesarCancelacionEspecial()">
-        <div class="form-group">
-          <label for="ce-id">ID de la cita</label>
-          <input id="ce-id" type="number" min="1" ng-model="cancelacionEspecial.idCita" required>
-        </div>
-        <div class="form-group">
-          <label for="ce-origen">Origen de la cancelación</label>
-          <select id="ce-origen" ng-model="cancelacionEspecial.canceladaPor" required>
-            <option value="RECEPCIONISTA">Recepcionista / Paciente</option>
-            <option value="DOCTOR">Doctor (Impedimento Médico)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="ce-motivo">Justificación / Motivo</label>
-          <input id="ce-motivo" type="text" ng-model="cancelacionEspecial.motivo" maxlength="255" placeholder="Motivo de la exención" required>
-        </div>
-        <button type="submit" class="btn btn-danger btn-block">Ejecutar Cancelación Especial</button>
+        <button type="submit" class="btn btn-primary">Registrar paciente</button>
       </form>
     </section>
   </div>

@@ -1,52 +1,76 @@
-angular.module('gestorCitasApp').factory('CitaService', ['$http', 'API_URL', 'AuthService', function($http, API_BASE, AuthService) {
-  function config(params) {
-    return { headers: AuthService.getAuthHeaders(), params: params };
+'use strict';
+
+angular.module('gestorCitasApp').service('CitaService', ['$http', 'API_URL', 'AuthService', class CitaService {
+  #http;
+  #api;
+  #auth;
+
+  constructor($http, API_URL, AuthService) {
+    this.#http = $http;
+    this.#api = API_URL;
+    this.#auth = AuthService;
   }
 
-  return {
-    // Agendar Cita (Paciente o Recepcionista)
-    agendarCita: function(datosCita) {
-      return $http.post(API_BASE + '/citas', datosCita, config());
-    },
-    // Cancelación normal (Paciente >= 48h)
-    cancelarPorPaciente: function(idCita) {
-      return $http.put(API_BASE + '/citas/' + idCita + '/cancelar-paciente', {}, config());
-    },
-    cancelarPorRecepcion: function(idCita) {
-      return $http.put(API_BASE + '/citas/' + idCita + '/cancelar-recepcion', {}, config());
-    },
-    // Cancelación especial en Recepción
-    cancelarEspecial: function(idCita, motivo, canceladaPor) {
-      return $http.put(API_BASE + '/citas/' + idCita + '/cancelar-especial', {
+  config(params) {
+    return { headers: this.#auth.getAuthHeaders(), params };
+  }
+
+  agendarCita(datosCita) {
+      return this.#http.post(this.#api + '/citas', datosCita, this.config());
+  }
+
+  cancelarPorPaciente(idCita) {
+      return this.#http.put(this.#api + '/citas/' + idCita + '/cancelar-paciente', {}, this.config());
+  }
+
+  cancelarPorRecepcion(idCita) {
+      return this.#http.put(this.#api + '/citas/' + idCita + '/cancelar-recepcion', {}, this.config());
+  }
+
+  cancelarEspecial(idCita, motivo, canceladaPor) {
+      return this.#http.put(this.#api + '/citas/' + idCita + '/cancelar-especial', {
         motivo: motivo,
         canceladaPor: canceladaPor
-      }, config());
-    },
-    // Pago de saldo restante en efectivo
-    registrarPago: function(idCita) {
-      return $http.put(API_BASE + '/citas/' + idCita + '/pagar', {}, config());
-    },
-    // Obtener mis citas (Paciente)
-    obtenerMisCitasPaciente: function() {
-      return $http.get(API_BASE + '/pacientes/mis-citas', config());
-    },
-    // Registro de paciente en caja
-    registrarPacienteRecepcion: function(datosPaciente) {
-      return $http.post(API_BASE + '/recepcion/pacientes', datosPaciente, config());
-    },
-    consultarCatalogo: function(rol) {
-      return $http.get(API_BASE + '/recepcion/catalogos/' + rol, config());
-    },
-    // Consultar doctores por especialidad
-    consultarDoctores: function(especialidadId) {
-      return $http.get(API_BASE + '/recepcion/catalogos/doctores', config({ especialidadId: especialidadId }));
-    },
-    consultarDisponibilidad: function(idDoctor, fecha) {
-      return $http.get(API_BASE + '/recepcion/disponibilidad/' + idDoctor, config({ fecha: fecha }));
-    },
-    // Consultar horarios de un doctor
-    consultarHorariosDoctor: function(idDoctor) {
-      return $http.get(API_BASE + '/recepcion/horarios-doctor/' + idDoctor, config());
-    }
-  };
+      }, this.config());
+  }
+
+  registrarPago(idCita, metodo, referenciaBancaria) {
+    return this.#http.put(this.#api + '/citas/' + idCita + '/pagar', { metodo, referenciaBancaria }, this.config());
+  }
+
+  consultarResumenPago(idCita) {
+    return this.#http.get(this.#api + '/citas/' + idCita + '/resumen-pago', this.config());
+  }
+
+  consultarEspecialidades() {
+    return this.#http.get(this.#api + '/auth/especialidades', this.config());
+  }
+
+  obtenerPerfilPaciente() {
+      return this.#http.get(this.#api + '/pacientes/perfil', this.config());
+  }
+
+  obtenerMisCitasPaciente() {
+      return this.#http.get(this.#api + '/pacientes/mis-citas', this.config());
+  }
+
+  registrarPacienteRecepcion(datosPaciente) {
+      return this.#http.post(this.#api + '/recepcion/pacientes', datosPaciente, this.config());
+  }
+
+  consultarCatalogo(rol) {
+      return this.#http.get(this.#api + '/recepcion/catalogos/' + rol, this.config());
+  }
+
+  consultarDoctores(especialidadId) {
+      return this.#http.get(this.#api + '/recepcion/catalogos/doctores', this.config({ especialidadId: especialidadId }));
+  }
+
+  consultarDisponibilidad(idDoctor, fecha) {
+      return this.#http.get(this.#api + '/recepcion/disponibilidad/' + idDoctor, this.config({ fecha: fecha }));
+  }
+
+  consultarHorariosDoctor(idDoctor) {
+      return this.#http.get(this.#api + '/recepcion/horarios-doctor/' + idDoctor, this.config());
+  }
 }]);

@@ -51,12 +51,12 @@ angular
           roles: ['DOCTOR'],
         })
         .when('/recepcionista', {
-          templateUrl: 'public/views/recepcionista.html?v=4',
+          templateUrl: 'public/views/recepcionista.html?v=9',
           controller: 'RecepcionistaController',
           roles: ['RECEPCIONISTA'],
         })
         .when('/paciente', {
-          templateUrl: 'public/views/paciente.html?v=4',
+          templateUrl: 'public/views/paciente.html?v=21',
           controller: 'PacienteController',
           roles: ['PACIENTE'],
         })

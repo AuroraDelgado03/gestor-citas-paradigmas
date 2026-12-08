@@ -1,36 +1,35 @@
 'use strict';
 
 class AgendaMedico {
+  #citasAgendadas;
+  #horarioSemanal;
+  #idDoctor;
+
   constructor({ idDoctor, horarioSemanal = [], citasAgendadas = [] }) {
-    this._idDoctor = idDoctor;
-    this._horarioSemanal = horarioSemanal; // Arreglo de bloques de horario laboral (día, horaInicio, horaFin)
-    this._citasAgendadas = citasAgendadas; // Arreglo de citas activas del doctor
+    this.#idDoctor = idDoctor;
+    this.#horarioSemanal = structuredClone(horarioSemanal);
+    this.#citasAgendadas = structuredClone(citasAgendadas);
   }
 
   get idDoctor() {
-    return this._idDoctor;
+    return this.#idDoctor;
   }
 
   get horarioSemanal() {
-    return this._horarioSemanal;
+    return structuredClone(this.#horarioSemanal);
   }
 
   get citasAgendadas() {
-    return this._citasAgendadas;
+    return structuredClone(this.#citasAgendadas);
   }
 
-  /**
-   * Método de la entidad según el diseño POO:
-   * Marca o remueve la cita cancelada liberando el bloque en la agenda del doctor.
-   */
+  // Método de la entidad según el diseño POO:
   liberarHorario(idCita) {
-    this._citasAgendadas = this._citasAgendadas.filter(cita => cita.idCita !== idCita);
+    this.#citasAgendadas = this.#citasAgendadas.filter(cita => (cita.idCita ?? cita.id_cita) !== idCita);
     return true;
   }
 
-  /**
-   * Verifica si un horario solicitado cae dentro de la jornada laboral del médico.
-   */
+  // Verifica si un horario solicitado cae dentro de la jornada laboral del médico.
   estaEnHorarioLaboral(fechaHora, duracionMin = 30) {
     const timeZone = 'America/Mexico_City';
     const dia = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(fechaHora);
@@ -41,7 +40,7 @@ class AgendaMedico {
       return horas * 3600 + minutos * 60 + segundos;
     };
     const inicio = aSegundos(hora);
-    return this._horarioSemanal.some(bloque =>
+    return this.#horarioSemanal.some(bloque =>
       Number(bloque.dia_semana ?? bloque.diaSemana) === diaSemana &&
       inicio >= aSegundos(bloque.hora_inicio ?? bloque.horaInicio) &&
       inicio + duracionMin * 60 <= aSegundos(bloque.hora_fin ?? bloque.horaFin)
@@ -50,9 +49,9 @@ class AgendaMedico {
 
   toJSON() {
     return {
-      idDoctor: this._idDoctor,
-      horarioSemanal: this._horarioSemanal,
-      totalCitasAgendadas: this._citasAgendadas.length,
+      idDoctor: this.#idDoctor,
+      horarioSemanal: this.horarioSemanal,
+      totalCitasAgendadas: this.#citasAgendadas.length,
     };
   }
 }

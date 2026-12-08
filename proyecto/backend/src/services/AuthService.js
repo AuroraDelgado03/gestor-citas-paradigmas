@@ -10,7 +10,17 @@ const DirectorGeneral = require('../models/DirectorGeneral');
 const AdministradorArea = require('../models/AdministradorArea');
 
 class AuthService {
-  static async #cargarUsuarioPorCorreo(correo) {
+  constructor() {
+    this.iniciarSesion = this.iniciarSesion.bind(this);
+    this.cerrarSesion = this.cerrarSesion.bind(this);
+    this.validarToken = this.validarToken.bind(this);
+    this.registrarPacientePropio = this.registrarPacientePropio.bind(this);
+    this.extraerToken = this.extraerToken.bind(this);
+    this.requerirAuth = this.requerirAuth.bind(this);
+    this.requerirRol = this.requerirRol.bind(this);
+  }
+
+  async #cargarUsuarioPorCorreo(correo) {
     const rows = await Database.query(
       `SELECT u.id_usuario, u.nombre, u.correo, u.telefono, u.password_hash, u.rol, u.activo,
               aa.id_especialidad AS admin_id_especialidad, ea.nombre AS admin_especialidad,
@@ -31,7 +41,7 @@ class AuthService {
     return rows[0] || null;
   }
 
-  static #instanciarRol(row) {
+  #instanciarRol(row) {
     const base = {
       idUsuario: row.id_usuario,
       nombre: row.nombre,
@@ -73,23 +83,23 @@ class AuthService {
     return new Usuario(base);
   }
 
-  static #perfilDesdeRow(row) {
-    const perfil = AuthService.#instanciarRol(row).toJSON();
+  #perfilDesdeRow(row) {
+    const perfil = this.#instanciarRol(row).toJSON();
     if (row.rol === 'PACIENTE') perfil.curp = row.curp;
     return perfil;
   }
 
-  static async iniciarSesion(correo, password) {
+  async iniciarSesion(correo, password) {
     if (!correo || !password) {
       throw Object.assign(new Error('Ingresa correo electrónico y contraseña'), { statusCode: 400 });
     }
 
-    const row = await AuthService.#cargarUsuarioPorCorreo(correo);
+    const row = await this.#cargarUsuarioPorCorreo(correo);
     if (!row) {
       throw Object.assign(new Error('Credenciales inválidas'), { statusCode: 401 });
     }
 
-    const instancia = AuthService.#instanciarRol(row);
+    const instancia = this.#instanciarRol(row);
     if (!instancia.iniciarSesion(correo, password)) {
       throw Object.assign(new Error('Credenciales inválidas'), { statusCode: 401 });
     }
@@ -103,16 +113,16 @@ class AuthService {
 
     return {
       token,
-      usuario: AuthService.#perfilDesdeRow(row),
+      usuario: this.#perfilDesdeRow(row),
     };
   }
 
-  static async cerrarSesion(token) {
+  async cerrarSesion(token) {
     if (!token) return;
     await Database.query('UPDATE sesiones SET activa = 0 WHERE token = ?', [token]);
   }
 
-  static async validarToken(token) {
+  async validarToken(token) {
     if (!token) return null;
     const rows = await Database.query(
       `SELECT u.id_usuario, u.nombre, u.correo, u.telefono, u.password_hash, u.rol, u.activo,
@@ -133,10 +143,10 @@ class AuthService {
       [token]
     );
     if (!rows[0]) return null;
-    return AuthService.#perfilDesdeRow(rows[0]);
+    return this.#perfilDesdeRow(rows[0]);
   }
 
-  static async registrarPacientePropio(datos) {
+  async registrarPacientePropio(datos) {
     const paciente = new Paciente(datos);
     paciente.validarDatosBasicos();
 
@@ -184,7 +194,7 @@ class AuthService {
     }
   }
 
-  static extraerToken(req) {
+  extraerToken(req) {
     const header = req.headers.authorization || '';
     if (header.startsWith('Bearer ')) {
       return header.slice(7).trim();
@@ -192,12 +202,12 @@ class AuthService {
     return null;
   }
 
-  static requerirAuth(req, res, next) {
-    const token = AuthService.extraerToken(req);
+  requerirAuth(req, res, next) {
+    const token = this.extraerToken(req);
     if (!token) {
       return res.status(401).json({ ok: false, mensaje: 'Sesión requerida' });
     }
-    AuthService.validarToken(token)
+    this.validarToken(token)
       .then((usuario) => {
         if (!usuario) {
           return res.status(401).json({ ok: false, mensaje: 'Sesión inválida o expirada' });
@@ -209,7 +219,7 @@ class AuthService {
       .catch(next);
   }
 
-  static requerirRol(...rolesPermitidos) {
+  requerirRol(...rolesPermitidos) {
     return (req, res, next) => {
       if (!req.usuario || !rolesPermitidos.includes(req.usuario.rol)) {
         return res.status(403).json({ ok: false, mensaje: 'No tienes permisos para esta operación' });
@@ -219,4 +229,4 @@ class AuthService {
   }
 }
 
-module.exports = AuthService;
+module.exports = new AuthService();

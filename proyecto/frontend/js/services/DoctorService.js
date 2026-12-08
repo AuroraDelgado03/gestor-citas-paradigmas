@@ -4,21 +4,31 @@ angular.module('gestorCitasApp').service('DoctorService', [
   '$http',
   'API_URL',
   'AuthService',
-  function ($http, API_URL, AuthService) {
-    function configAuth() {
-      return { headers: AuthService.getAuthHeaders() };
-    }
+  class DoctorService {
+  #http;
+  #API_URL;
+  #AuthService;
 
-    this.obtenerCitasPendientes = function () {
-      return $http.get(API_URL + '/doctor/citas-pendientes', configAuth()).then((res) => res.data.citas);
-    };
+  constructor($http, API_URL, AuthService) {
+    this.#http = $http;
+    this.#API_URL = API_URL;
+    this.#AuthService = AuthService;
+  }
 
-    this.obtenerExpediente = function (idPaciente) {
-      return $http.get(API_URL + '/doctor/expediente/' + idPaciente, configAuth()).then((res) => res.data.expediente);
-    };
+  configAuth() {
+    return { headers: this.#AuthService.getAuthHeaders() };
+  }
 
-    this.registrarConsulta = function (datos) {
-      return $http.post(API_URL + '/doctor/consulta', datos, configAuth()).then((res) => res.data);
-    };
-  },
+  obtenerCitasPendientes() {
+      return this.#http.get(this.#API_URL + '/doctor/citas-pendientes', this.configAuth()).then((res) => res.data.citas);
+  }
+
+  obtenerExpediente(idPaciente) {
+      return this.#http.get(this.#API_URL + '/doctor/expediente/' + idPaciente, this.configAuth()).then((res) => res.data.expediente);
+  }
+
+  registrarConsulta(datos) {
+      return this.#http.post(this.#API_URL + '/doctor/consulta', datos, this.configAuth()).then((res) => res.data);
+  }
+},
 ]);
