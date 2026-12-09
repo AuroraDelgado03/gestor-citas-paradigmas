@@ -1,15 +1,34 @@
 'use strict';
 
 const Database = require('../config/database');
+const Doctor = require('../models/Doctor');
 const CitaMedica = require('../models/CitaMedica');
+const PagoSimuladoService = require('./PagoSimuladoService');
+
+const metodosPago = new Map([
+  ['TRANSFERENCIA', 'transferencia'],
+  ['EFECTIVO', 'efectivo'],
+  ['TARJETA_CREDITO', 'tarjeta de crédito'],
+  ['TARJETA_DEBITO', 'tarjeta de débito'],
+]);
 
 class CitaMedicaService {
-  /**
-   * REGLA DE NEGOCIO: Agendar Cita
-   */
-  static async agendarCita({ idPaciente, idDoctor, idRecepcionista = null, fechaHora, referenciaBancaria, montoAnticipo, montoTotal = 500.0 }) {
+  constructor() {
+    this.agendarCita = this.agendarCita.bind(this);
+    this.cancelarPorPaciente = this.cancelarPorPaciente.bind(this);
+    this.cancelarOrdinaria = this.cancelarOrdinaria.bind(this);
+    this.cancelarEspecialRecepcion = this.cancelarEspecialRecepcion.bind(this);
+    this.registrarPagoRestante = this.registrarPagoRestante.bind(this);
+  }
+
+  // REGLA DE NEGOCIO: Agendar Cita
+  async agendarCita({ idPaciente, idDoctor, idRecepcionista = null, fechaHora, referenciaBancaria, montoAnticipo, montoTotal = 500.0 }) {
     const fechaCita = new Date(fechaHora);
     const ahora = new Date();
+    if (!fechaHora || !Number.isFinite(fechaCita.getTime()) ||
+        ![idPaciente, idDoctor].every(id => Number.isInteger(Number(id)) && Number(id) > 0)) {
+      throw Object.assign(new Error('Indica un paciente, un doctor y una fecha válidos'), { statusCode: 400 });
+    }
 
     // 1. Validación de Fecha Pasada y 48h de anticipación
     const horasDiferencia = (fechaCita.getTime() - ahora.getTime()) / (1000 * 60 * 60);
@@ -24,141 +43,210 @@ class CitaMedicaService {
       throw err;
     }
 
-    // 2. Validación de Anticipo mínimo del 20% y Referencia Bancaria
-    if (!referenciaBancaria || String(referenciaBancaria).trim() === '') {
-      const err = new Error('Es obligatorio proporcionar una referencia de pago para registrar el anticipo');
-      err.statusCode = 400;
-      throw err;
-    }
     const anticipoMinimo = montoTotal * 0.20;
-    if (parseFloat(montoAnticipo) < anticipoMinimo) {
+    if (!Number.isFinite(Number(montoAnticipo)) || !Number.isFinite(Number(montoTotal)) ||
+        Number(montoTotal) <= 0 || Number(montoAnticipo) > Number(montoTotal) ||
+        Number(montoAnticipo) < anticipoMinimo) {
       const err = new Error(`El anticipo debe ser igual o mayor al 20% del costo total ($${anticipoMinimo.toFixed(2)})`);
       err.statusCode = 400;
       throw err;
     }
+    const pago = await PagoSimuladoService.verificar(referenciaBancaria, montoAnticipo);
 
     // 3. Validación de Horario Laboral del Doctor
-    const diaSemana = fechaCita.getDay();
-    const horaMinutosCita = fechaCita.toTimeString().split(' ')[0];
-
-    const horarios = await Database.query(
-      `SELECT * FROM horarios_doctor 
-       WHERE id_doctor = ? AND dia_semana = ? 
-       AND ? >= hora_inicio AND ADDTIME(?, '00:30:00') <= hora_fin`,
-      [idDoctor, diaSemana, horaMinutosCita, horaMinutosCita]
+    const horarioSemanal = await Database.query(
+      'SELECT dia_semana, hora_inicio, hora_fin FROM horarios_doctor WHERE id_doctor = ?',
+      [idDoctor]
     );
-
-    if (!horarios || horarios.length === 0) {
+    const doctor = new Doctor({ idUsuario: Number(idDoctor), horarioSemanal });
+    if (!doctor.agenda.estaEnHorarioLaboral(fechaCita)) {
       const err = new Error('El horario solicitado está fuera del horario laboral del doctor');
       err.statusCode = 400;
       throw err;
     }
 
-    // 4. Inserción a la BD
+    const connection = await Database.getConnection();
     try {
-      const result = await Database.query(
+      await connection.beginTransaction();
+      await connection.execute('SELECT id_usuario FROM doctores WHERE id_usuario = ? FOR UPDATE', [idDoctor]);
+      const [empalmes] = await connection.execute(
+        `SELECT id_cita FROM citas_medicas
+         WHERE id_doctor = ? AND estado <> 'CANCELADA'
+           AND fecha_hora < DATE_ADD(?, INTERVAL 30 MINUTE)
+           AND DATE_ADD(fecha_hora, INTERVAL duracion_min MINUTE) > ? LIMIT 1`,
+        [idDoctor, fechaCita, fechaCita]
+      );
+      if (empalmes.length) {
+        throw Object.assign(new Error('El doctor ya tiene una cita en ese horario'), { statusCode: 409 });
+      }
+      const [result] = await connection.execute(
         `INSERT INTO citas_medicas 
           (id_paciente, id_doctor, id_recepcionista, fecha_hora, estado, monto_anticipo, monto_total, referencia_bancaria) 
          VALUES (?, ?, ?, ?, 'AGENDADA/PENDIENTE DE PAGO', ?, ?, ?)`,
-        [idPaciente, idDoctor, idRecepcionista, fechaCita, montoAnticipo, montoTotal, referenciaBancaria]
+        [idPaciente, idDoctor, idRecepcionista, fechaCita, pago.monto, montoTotal, pago.referencia]
       );
 
+      await PagoSimuladoService.aplicar(connection, pago, result.insertId);
+      await connection.commit();
       return new CitaMedica({
         idCita: result.insertId,
         idPaciente,
         idDoctor,
         idRecepcionista,
         fechaHora: fechaCita,
-        montoAnticipo,
+        montoAnticipo: pago.monto,
         montoTotal,
-        referenciaBancaria,
+        referenciaBancaria: pago.referencia,
       });
     } catch (error) {
+      await connection.rollback();
+      if (error.code === 'ER_NO_REFERENCED_ROW_2') {
+        throw Object.assign(new Error('El paciente o el doctor no existe'), { statusCode: 404 });
+      }
       if (error.code === 'ER_DUP_ENTRY') {
         const err = new Error('El doctor ya tiene una cita en ese horario');
         err.statusCode = 400;
         throw err;
       }
       throw error;
+    } finally {
+      connection.release();
     }
   }
 
-  /**
-   * REGLA DE NEGOCIO: Cancelar Cita por Paciente
-   */
-  static async cancelarPorPaciente(idCita, idPaciente) {
-    const rows = await Database.query(`SELECT * FROM citas_medicas WHERE id_cita = ? AND id_paciente = ?`, [idCita, idPaciente]);
-    if (!rows || rows.length === 0) throw Object.assign(new Error('Cita no encontrada'), { statusCode: 404 });
+  // REGLA DE NEGOCIO: Cancelar Cita por Paciente
+  async cancelarPorPaciente(idCita, idPaciente) {
+    return this.cancelarOrdinaria(idCita, { idPaciente });
+  }
 
-    const citaData = rows[0];
-    if (citaData.estado === 'CANCELADA') throw Object.assign(new Error('La cita ya se encuentra cancelada'), { statusCode: 400 });
-
-    const ahora = new Date();
-    const fechaCita = new Date(citaData.fecha_hora);
-    const horasRestantes = (fechaCita.getTime() - ahora.getTime()) / (1000 * 60 * 60);
-
-    if (horasRestantes < 48) {
-      const err = new Error('El paciente únicamente puede cancelar una cita con al menos 48 horas de anticipación');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const reembolso = citaData.monto_anticipo;
-
-    await Database.query(
-      `UPDATE citas_medicas 
-       SET estado = 'CANCELADA', cancelada_por = 'PACIENTE', motivo_cancelacion = 'Cancelación por el cliente con >=48h', reembolso = ? 
-       WHERE id_cita = ?`,
-      [reembolso, idCita]
+  async cancelarOrdinaria(idCita, { idPaciente = null, idRecepcionista = null }) {
+    const [cita] = await Database.query(
+      'SELECT estado, fecha_hora, monto_anticipo FROM citas_medicas WHERE id_cita = ? AND (? IS NULL OR id_paciente = ?)',
+      [idCita, idPaciente, idPaciente]
     );
+    if (!cita) throw Object.assign(new Error('Cita no encontrada'), { statusCode: 404 });
+    const canceladaPor = idRecepcionista ? 'RECEPCIONISTA' : 'PACIENTE';
+    const motivo = 'Cancelación ordinaria';
+    const citaMedica = new CitaMedica({
+      estado: cita.estado,
+      fechaHora: cita.fecha_hora,
+      montoAnticipo: cita.monto_anticipo,
+    });
+    citaMedica.cancelar({ canceladaPor, motivo, ordinaria: true });
 
-    return { mensaje: 'Cita cancelada exitosamente. Reembolso total asignado.', reembolso };
+    const result = await Database.query(
+      `UPDATE citas_medicas
+       SET estado = ?, cancelada_por = ?, motivo_cancelacion = ?,
+           id_recepcionista = COALESCE(?, id_recepcionista), reembolso = ?
+       WHERE id_cita = ? AND estado = ?`,
+      [citaMedica.estado, canceladaPor, motivo, idRecepcionista, citaMedica.reembolso, idCita, cita.estado]
+    );
+    if (!result.affectedRows) {
+      throw Object.assign(new Error('El estado de la cita cambió. Consulta la cita e inténtalo de nuevo'), { statusCode: 409 });
+    }
+    return { mensaje: 'Cita cancelada. Se registró el reembolso del anticipo.', reembolso: cita.monto_anticipo };
   }
 
-  /**
-   * REGLA DE NEGOCIO: Cancelación Especial (Recepcionista)
-   */
-  static async cancelarEspecialRecepcion(idCita, idRecepcionista, motivo, canceladaPor = 'RECEPCIONISTA') {
+  // REGLA DE NEGOCIO: Cancelación Especial (Recepcionista)
+  async cancelarEspecialRecepcion(idCita, idRecepcionista, motivo, canceladaPor = 'RECEPCIONISTA') {
+    if (typeof motivo !== 'string' || !motivo.trim() || motivo.length > 255 ||
+        !['RECEPCIONISTA', 'DOCTOR'].includes(canceladaPor)) {
+      throw Object.assign(new Error('Indica un origen y una justificación válidos'), { statusCode: 400 });
+    }
     const rows = await Database.query(`SELECT * FROM citas_medicas WHERE id_cita = ?`, [idCita]);
     if (!rows || rows.length === 0) throw Object.assign(new Error('Cita no encontrada'), { statusCode: 404 });
 
     const citaData = rows[0];
-    const ahora = new Date();
-    const fechaCita = new Date(citaData.fecha_hora);
-    const horasRestantes = (fechaCita.getTime() - ahora.getTime()) / (1000 * 60 * 60);
+    const cita = new CitaMedica({
+      estado: citaData.estado,
+      fechaHora: citaData.fecha_hora,
+      montoAnticipo: citaData.monto_anticipo,
+    });
+    const justificacion = motivo.trim();
+    cita.cancelar({ canceladaPor, motivo: justificacion });
 
-    let reembolso = 0.0;
-    if (canceladaPor === 'DOCTOR' || horasRestantes >= 48) {
-      reembolso = citaData.monto_anticipo;
+    const result = await Database.query(
+      `UPDATE citas_medicas
+       SET estado = ?, cancelada_por = ?, motivo_cancelacion = ?, id_recepcionista = ?, reembolso = ?
+       WHERE id_cita = ? AND estado = ?`,
+      [cita.estado, canceladaPor, justificacion, idRecepcionista, cita.reembolso, idCita, citaData.estado]
+    );
+    if (!result.affectedRows) {
+      throw Object.assign(new Error('El estado de la cita cambió'), { statusCode: 409 });
     }
 
-    await Database.query(
-      `UPDATE citas_medicas 
-       SET estado = 'CANCELADA', cancelada_por = ?, motivo_cancelacion = ?, id_recepcionista = ?, reembolso = ? 
-       WHERE id_cita = ?`,
-      [canceladaPor, motivo, idRecepcionista, reembolso, idCita]
-    );
-
-    return { mensaje: 'Cancelación procesada exitosamente', reembolso };
+    return { mensaje: 'Cancelación procesada exitosamente', reembolso: cita.reembolso ? citaData.monto_anticipo : 0 };
   }
 
-  /**
-   * REGLA DE NEGOCIO: Pago de saldo restante en efectivo (Recepcionista)
-   */
-  static async registrarPagoRestante(idCita, idRecepcionista) {
-    const rows = await Database.query(`SELECT * FROM citas_medicas WHERE id_cita = ?`, [idCita]);
-    if (!rows || rows.length === 0) throw Object.assign(new Error('Cita no encontrada'), { statusCode: 404 });
+  async consultarResumenPago(idCita) {
+    const folio = Number(idCita);
+    if (!/^\d+$/.test(idCita) || !Number.isSafeInteger(folio) || folio <= 0) {
+      throw Object.assign(new Error('Ingresa un folio de cita válido'), { statusCode: 400 });
+    }
 
-    const cita = new CitaMedica(rows[0]);
-    cita.liquidarPagoRestante();
-
-    await Database.query(
-      `UPDATE citas_medicas SET estado = 'PAGADA', id_recepcionista = ? WHERE id_cita = ?`,
-      [idRecepcionista, idCita]
+    const [cita] = await Database.query(
+      `SELECT c.id_cita AS idCita, c.fecha_hora AS fechaHora, c.estado,
+              paciente.nombre AS paciente, doctor.nombre AS doctor, e.nombre AS especialidad,
+              c.monto_total AS montoTotal, c.monto_anticipo AS montoAnticipo,
+              c.monto_total - c.monto_anticipo AS saldo
+       FROM citas_medicas c
+       JOIN usuarios paciente ON paciente.id_usuario = c.id_paciente
+       JOIN doctores d ON d.id_usuario = c.id_doctor
+       JOIN usuarios doctor ON doctor.id_usuario = d.id_usuario
+       JOIN especialidades e ON e.id_especialidad = d.id_especialidad
+       WHERE c.id_cita = ?`,
+      [folio]
     );
+    if (!cita) throw Object.assign(new Error('Cita no encontrada'), { statusCode: 404 });
+    const puedePagar = cita.estado === 'AGENDADA/PENDIENTE DE PAGO';
+    return { ...cita, saldo: puedePagar ? Number(cita.saldo) : null, puedePagar };
+  }
 
-    return { mensaje: 'Pago liquidado en efectivo. Estado actualizado a PAGADA' };
+  async registrarPagoRestante(idCita, idRecepcionista, { metodo = 'EFECTIVO', referenciaBancaria } = {}) {
+    if (!metodosPago.has(metodo)) {
+      throw Object.assign(new Error('Selecciona un método de pago válido'), { statusCode: 400 });
+    }
+
+    const connection = await Database.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [[fila]] = await connection.execute(
+        'SELECT estado, monto_total - monto_anticipo AS saldo FROM citas_medicas WHERE id_cita = ? FOR UPDATE',
+        [idCita]
+      );
+      if (!fila) throw Object.assign(new Error('Cita no encontrada'), { statusCode: 404 });
+
+      const cita = new CitaMedica({ estado: fila.estado });
+      cita.liquidarPagoRestante();
+
+      let referencia = null;
+      if (metodo === 'TRANSFERENCIA') {
+        const pago = await PagoSimuladoService.verificar(referenciaBancaria, fila.saldo, connection);
+        await PagoSimuladoService.aplicar(connection, pago, idCita);
+        referencia = pago.referencia;
+      }
+
+      await connection.execute(
+        'INSERT INTO pagos_saldo (id_cita, monto, metodo, referencia_bancaria) VALUES (?, ?, ?, ?)',
+        [idCita, fila.saldo, metodo, referencia]
+      );
+      await connection.execute(
+        'UPDATE citas_medicas SET estado = ?, id_recepcionista = ? WHERE id_cita = ?',
+        [cita.estado, idRecepcionista, idCita]
+      );
+      await connection.commit();
+
+      return {
+        mensaje: `Pago registrado por ${metodosPago.get(metodo)}. Estado actualizado a PAGADA.`,
+        pago: { metodo, monto: Number(fila.saldo), referenciaBancaria: referencia },
+      };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   }
 }
 
-module.exports = CitaMedicaService;
+module.exports = new CitaMedicaService();

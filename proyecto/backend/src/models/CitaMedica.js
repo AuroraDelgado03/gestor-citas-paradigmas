@@ -1,6 +1,23 @@
 'use strict';
 
+const { CancelacionOrdinaria, CancelacionEspecial } = require('../policies/PoliticaCancelacion');
+
 class CitaMedica {
+  #canceladaPor;
+  #duracionMin;
+  #fechaHora;
+  #idCita;
+  #idDoctor;
+  #idPaciente;
+  #idRecepcionista;
+  #montoAnticipo;
+  #montoTotal;
+  #motivoCancelacion;
+  #reembolso;
+  #referenciaBancaria;
+
+  #estado;
+
   constructor({
     idCita = null,
     idPaciente,
@@ -16,62 +33,76 @@ class CitaMedica {
     referenciaBancaria = null,
     reembolso = 0.0,
   }) {
-    this._idCita = idCita;
-    this._idPaciente = idPaciente;
-    this._idDoctor = idDoctor;
-    this._idRecepcionista = idRecepcionista;
-    this._fechaHora = new Date(fechaHora);
-    this._duracionMin = Number(duracionMin);
-    this._estado = estado;
-    this._canceladaPor = canceladaPor;
-    this._motivoCancelacion = motivoCancelacion;
-    this._montoAnticipo = parseFloat(montoAnticipo);
-    this._montoTotal = parseFloat(montoTotal);
-    this._referenciaBancaria = referenciaBancaria;
-    this._reembolso = parseFloat(reembolso);
+    this.#idCita = idCita;
+    this.#idPaciente = idPaciente;
+    this.#idDoctor = idDoctor;
+    this.#idRecepcionista = idRecepcionista;
+    this.#fechaHora = new Date(fechaHora);
+    this.#duracionMin = Number(duracionMin);
+    this.#estado = estado;
+    this.#canceladaPor = canceladaPor;
+    this.#motivoCancelacion = motivoCancelacion;
+    this.#montoAnticipo = parseFloat(montoAnticipo);
+    this.#montoTotal = parseFloat(montoTotal);
+    this.#referenciaBancaria = referenciaBancaria;
+    this.#reembolso = parseFloat(reembolso);
   }
 
   // Getters
-  get idCita() { return this._idCita; }
-  get idPaciente() { return this._idPaciente; }
-  get idDoctor() { return this._idDoctor; }
-  get fechaHora() { return this._fechaHora; }
-  get estado() { return this._estado; }
-  get montoAnticipo() { return this._montoAnticipo; }
-  get montoTotal() { return this._montoTotal; }
+  get idCita() { return this.#idCita; }
+  get idPaciente() { return this.#idPaciente; }
+  get idDoctor() { return this.#idDoctor; }
+  get fechaHora() { return new Date(this.#fechaHora); }
+  get estado() { return this.#estado; }
+  get montoAnticipo() { return this.#montoAnticipo; }
+  get montoTotal() { return this.#montoTotal; }
 
   // Métodos de Cambio de Estado
   liquidarPagoRestante() {
-    if (this._estado !== 'AGENDADA/PENDIENTE DE PAGO') {
+    if (this.#estado !== 'AGENDADA/PENDIENTE DE PAGO') {
       const err = new Error('Solo se pueden liquidar citas pendientes de pago');
       err.statusCode = 400;
       throw err;
     }
-    this._estado = 'PAGADA';
+    this.#estado = 'PAGADA';
   }
 
-  cancelar({ canceladaPor, motivo, reembolso = 0.0 }) {
-    this._estado = 'CANCELADA';
-    this._canceladaPor = canceladaPor;
-    this._motivoCancelacion = motivo;
-    this._reembolso = parseFloat(reembolso);
+  marcarRealizada() {
+    if (!['AGENDADA/PENDIENTE DE PAGO', 'PAGADA'].includes(this.#estado)) {
+      throw Object.assign(new Error('La cita no está en un estado que permita registrar consulta'), { statusCode: 400 });
+    }
+    this.#estado = 'REALIZADA';
+  }
+
+  get reembolso() { return this.#reembolso; }
+
+  cancelar({ canceladaPor, motivo, ordinaria = false, ahora = Date.now() }) {
+    if (!['AGENDADA/PENDIENTE DE PAGO', 'PAGADA'].includes(this.#estado)) {
+      throw Object.assign(new Error('Solo se pueden cancelar citas activas'), { statusCode: 409 });
+    }
+    const politica = ordinaria ? new CancelacionOrdinaria() : new CancelacionEspecial();
+    const reembolso = politica.calcularReembolso(this, { ahora, canceladaPor });
+    this.#estado = 'CANCELADA';
+    this.#canceladaPor = canceladaPor;
+    this.#motivoCancelacion = motivo;
+    this.#reembolso = parseFloat(reembolso);
   }
 
   toJSON() {
     return {
-      idCita: this._idCita,
-      idPaciente: this._idPaciente,
-      idDoctor: this._idDoctor,
-      idRecepcionista: this._idRecepcionista,
-      fechaHora: this._fechaHora.toISOString(),
-      duracionMin: this._duracionMin,
-      estado: this._estado,
-      canceladaPor: this._canceladaPor,
-      motivoCancelacion: this._motivoCancelacion,
-      montoAnticipo: this._montoAnticipo,
-      montoTotal: this._montoTotal,
-      referenciaBancaria: this._referenciaBancaria,
-      reembolso: this._reembolso,
+      idCita: this.#idCita,
+      idPaciente: this.#idPaciente,
+      idDoctor: this.#idDoctor,
+      idRecepcionista: this.#idRecepcionista,
+      fechaHora: this.#fechaHora.toISOString(),
+      duracionMin: this.#duracionMin,
+      estado: this.#estado,
+      canceladaPor: this.#canceladaPor,
+      motivoCancelacion: this.#motivoCancelacion,
+      montoAnticipo: this.#montoAnticipo,
+      montoTotal: this.#montoTotal,
+      referenciaBancaria: this.#referenciaBancaria,
+      reembolso: this.#reembolso,
     };
   }
 }

@@ -26,7 +26,4 @@ router.get('/expediente/:idPaciente', requerirDoctor, DoctorController.obtenerEx
 // POST /api/doctor/consulta
 router.post('/consulta', requerirDoctor, DoctorController.registrarConsulta);
 
-// PUT  /api/doctor/citas/:idCita/cancelar
-router.put('/citas/:idCita/cancelar', requerirDoctor, DoctorController.cancelarCita);
-
 module.exports = router;

@@ -3,42 +3,50 @@
 const crypto = require('crypto');
 
 class Usuario {
+  #activo;
+  #correo;
+  #idUsuario;
+  #nombre;
+  #password;
+  #rol;
+  #telefono;
+
   constructor({ idUsuario = null, nombre, correo, telefono, password = null, rol, activo = true }) {
-    this._idUsuario = idUsuario;
-    this._nombre = nombre ? String(nombre).trim() : '';
-    this._correo = correo ? String(correo).trim().toLowerCase() : '';
-    this._telefono = telefono ? String(telefono).trim() : '';
-    this._password = password;
-    this._rol = rol;
-    this._activo = Boolean(activo);
+    this.#idUsuario = idUsuario;
+    this.#nombre = nombre ? String(nombre).trim() : '';
+    this.#correo = correo ? String(correo).trim().toLowerCase() : '';
+    this.#telefono = telefono ? String(telefono).trim() : '';
+    this.#password = password;
+    this.#rol = rol;
+    this.#activo = Boolean(activo);
   }
 
   get idUsuario() {
-    return this._idUsuario;
+    return this.#idUsuario;
   }
 
   set idUsuario(id) {
-    this._idUsuario = id;
+    this.#idUsuario = id;
   }
 
   get nombre() {
-    return this._nombre;
+    return this.#nombre;
   }
 
   get correo() {
-    return this._correo;
+    return this.#correo;
   }
 
   get telefono() {
-    return this._telefono;
+    return this.#telefono;
   }
 
   get rol() {
-    return this._rol;
+    return this.#rol;
   }
 
   get activo() {
-    return this._activo;
+    return this.#activo;
   }
 
   static errorValidacion(mensaje) {
@@ -68,24 +76,24 @@ class Usuario {
   }
 
   validarDatosBasicos({ exigirPassword = true } = {}) {
-    if (!this._nombre) throw Usuario.errorValidacion('El nombre es obligatorio');
-    if (!this._correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this._correo)) {
+    if (!this.#nombre) throw Usuario.errorValidacion('El nombre es obligatorio');
+    if (!this.#correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.#correo)) {
       throw Usuario.errorValidacion('El correo electrónico no es válido');
     }
-    if (!this._telefono || this._telefono.length < 8) {
+    if (!this.#telefono || this.#telefono.length < 8) {
       throw Usuario.errorValidacion('El teléfono debe tener al menos 8 dígitos');
     }
-    if (exigirPassword && (!this._password || String(this._password).length < 6)) {
+    if (exigirPassword && (!this.#password || String(this.#password).length < 6)) {
       throw Usuario.errorValidacion('La contraseña debe tener al menos 6 caracteres');
     }
   }
 
   iniciarSesion(correo, password) {
-    if (!this._activo) return false;
-    if (!correo || this._correo !== String(correo).trim().toLowerCase()) {
+    if (!this.#activo) return false;
+    if (!correo || this.#correo !== String(correo).trim().toLowerCase()) {
       return false;
     }
-    return Usuario.verifyPassword(password, this._password);
+    return Usuario.verifyPassword(password, this.#password);
   }
 
   cerrarSesion() {
@@ -94,12 +102,12 @@ class Usuario {
 
   toJSON() {
     return {
-      idUsuario: this._idUsuario,
-      nombre: this._nombre,
-      correo: this._correo,
-      telefono: this._telefono,
-      rol: this._rol,
-      activo: this._activo,
+      idUsuario: this.#idUsuario,
+      nombre: this.#nombre,
+      correo: this.#correo,
+      telefono: this.#telefono,
+      rol: this.#rol,
+      activo: this.#activo,
     };
   }
 }

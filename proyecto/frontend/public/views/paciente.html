@@ -1,85 +1,149 @@
-<div class="container mt-4" ng-controller="PacienteController">
-  <h2>Panel del Paciente</h2>
-
-  <!-- Alertas de éxito y error -->
-  <div class="alert alert-success" ng-if="mensajeExito">{{ mensajeExito }}</div>
-  <div class="alert alert-danger" ng-if="mensajeError">{{ mensajeError }}</div>
-
-  <!-- Formulario para Agendar Cita -->
-  <div class="card mb-4">
-    <div class="card-header bg-primary text-white">
-      <h4 class="m-0">Agendar Nueva Cita Médica</h4>
+<section>
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">Panel del paciente</span>
+      <h1>Mis citas médicas</h1>
+      <p class="subtitle">Agenda tu cita médica, revisa horarios disponibles y consulta tus citas.</p>
     </div>
-    <div class="card-body">
-      <form ng-submit="agendarCita()">
-        <div class="row">
-          <div class="col-md-6 mb-3">
-            <label>Especialidad Médica:</label>
-            <select class="form-select" ng-model="nuevaCita.especialidadId" ng-change="alCambiarEspecialidad()" required>
-              <option value="">-- Seleccionar Especialidad --</option>
-              <option value="1">Medicina General</option>
-              <option value="2">Cardiología</option>
-              <option value="3">Pediatría</option>
-              <option value="4">Dermatología</option>
-              <option value="5">Ginecología</option>
-            </select>
-          </div>
+  </header>
 
-          <div class="col-md-6 mb-3">
-            <label>Doctor:</label>
-            <select class="form-select" ng-model="nuevaCita.idDoctor" ng-change="alSeleccionarDoctor()" required>
-              <option value="">-- Seleccionar Doctor --</option>
-              <option ng-repeat="doc in doctores" value="{{ doc.id_doctor }}">
-                Dr. {{ doc.nombre }} ({{ doc.especialidad }})
-              </option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Horarios laborables del doctor -->
-        <div class="alert alert-info" ng-if="horariosDoctor.length > 0">
-          <strong>Horarios disponibles del doctor:</strong>
-          <ul>
-            <li ng-repeat="h in horariosDoctor">
-              Día {{ h.dia_semana }} | Horario: {{ h.hora_inicio }} - {{ h.hora_fin }}
-            </li>
-          </ul>
-        </div>
-
-        <div class="row">
-          <div class="col-md-4 mb-3">
-            <label>Fecha y Hora de Cita:</label>
-            <input type="datetime-local" class="form-control" ng-model="nuevaCita.fechaHora" required />
-            <small class="text-muted">Mínimo 48 horas de anticipación.</small>
-          </div>
-
-          <div class="col-md-4 mb-3">
-            <label>Monto Anticipo ($):</label>
-            <input type="number" class="form-control" ng-model="nuevaCita.montoAnticipo" min="100" required />
-            <small class="text-muted">Mínimo 20% ($100.00 sobre $500.00)</small>
-          </div>
-
-          <div class="col-md-4 mb-3">
-            <label>Referencia Bancaria (Simulada):</label>
-            <input type="text" class="form-control" ng-model="nuevaCita.referenciaBancaria" placeholder="Ej. REF-987654" required />
-          </div>
-        </div>
-
-        <button type="submit" class="btn btn-success">Confirmar y Agendar Cita</button>
-      </form>
-    </div>
+  <div class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-icon stat-blue"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
+      <div><strong>{{ misCitas.length || 0 }}</strong><span>Citas registradas</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon stat-amber"><span class="material-symbols-outlined" aria-hidden="true">pending_actions</span></span>
+      <div><strong>{{ (misCitas | filter:{ estado: 'AGENDADA/PENDIENTE DE PAGO' }:true).length || 0 }}</strong><span>Pendientes de pago</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon stat-teal"><span class="material-symbols-outlined" aria-hidden="true">payments</span></span>
+      <div><strong>{{ (misCitas | filter:{ estado: 'PAGADA' }:true).length || 0 }}</strong><span>Pagadas</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon stat-green"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></span>
+      <div><strong>{{ (misCitas | filter:{ estado: 'REALIZADA' }:true).length || 0 }}</strong><span>Realizadas</span></div>
+    </article>
   </div>
 
-  <!-- Tabla de Citas del Paciente -->
-  <div class="card">
-    <div class="card-header bg-dark text-white">
-      <h4 class="m-0">Mis Citas Médicas</h4>
+  <div class="alert alert-success" ng-if="mensajeExito"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>{{ mensajeExito }}</div>
+  <div class="alert alert-error" ng-if="mensajeError"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>{{ mensajeError }}</div>
+
+  <details class="card card-collapsible">
+    <summary>
+      <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">account_circle</span></span>
+      Mis datos personales
+    </summary>
+    <p ng-if="cargandoPerfil" role="status">Cargando tus datos…</p>
+    <div ng-if="errorPerfil" role="alert">
+      <p>{{ errorPerfil }}</p>
+      <button type="button" class="btn btn-secondary" ng-click="cargarPerfil()" ng-disabled="cargandoPerfil">Reintentar</button>
     </div>
-    <div class="card-body">
-      <table class="table table-striped align-middle">
+    <dl class="data-list" ng-if="perfil">
+      <div><dt>Nombre</dt><dd>{{ perfil.nombre }}</dd></div>
+      <div><dt>CURP</dt><dd>{{ perfil.curp }}</dd></div>
+      <div><dt>Correo electrónico</dt><dd>{{ perfil.correo }}</dd></div>
+      <div><dt>Teléfono</dt><dd>{{ perfil.telefono }}</dd></div>
+    </dl>
+  </details>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">event_available</span></span>
+        <div>
+          <h2>Agendar nueva cita</h2>
+          <p class="subtitle">Selecciona especialidad, médico y un horario disponible con al menos 48 horas de anticipación.</p>
+        </div>
+      </div>
+      <span class="pill-tag">Consulta · $500.00 MXN</span>
+    </div>
+
+    <form ng-submit="agendarCita()">
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="pac-especialidad">Especialidad médica</label>
+          <select id="pac-especialidad" ng-model="nuevaCita.especialidadId" ng-change="alCambiarEspecialidad()" required>
+            <option value="">-- Seleccionar especialidad --</option>
+            <option value="1">Medicina General</option>
+            <option value="2">Cardiología</option>
+            <option value="3">Pediatría</option>
+            <option value="4">Dermatología</option>
+            <option value="5">Ginecología</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="pac-doctor">Doctor</label>
+          <select id="pac-doctor" ng-model="nuevaCita.idDoctor" ng-change="cargarDisponibilidad()" ng-disabled="!nuevaCita.especialidadId" required>
+            <option value="">{{ nuevaCita.especialidadId ? '-- Seleccionar doctor --' : '-- Primero elige una especialidad --' }}</option>
+            <option ng-repeat="doc in doctores" value="{{ doc.id_doctor }}">
+              {{ doc.nombre }} ({{ doc.especialidad }})
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="pac-fecha">Fecha de la cita</label>
+          <input id="pac-fecha" type="date" ng-model="fechaConsulta"
+            ng-change="cargarDisponibilidad()" ng-disabled="!nuevaCita.idDoctor" required>
+        </div>
+        <div class="form-group">
+          <label for="pac-horario">Horario de la clínica (Ciudad de México)</label>
+          <select id="pac-horario" ng-model="nuevaCita.fechaHora" required
+            ng-disabled="cargandoDisponibilidad || !bloques.length"
+            ng-options="b.fechaHora as (formatoHora(b.fechaHora) + ' · ' + b.estado) disable when b.estado !== 'Libre' for b in bloques">
+            <option value="">Selecciona un bloque de 30 minutos</option>
+          </select>
+          <small class="field-hint" ng-if="cargandoDisponibilidad">Consultando horarios…</small>
+          <small class="field-hint field-hint-error" ng-if="errorDisponibilidad">{{ errorDisponibilidad }}</small>
+          <small class="field-hint" ng-if="fechaConsulta && nuevaCita.idDoctor && !cargandoDisponibilidad && !errorDisponibilidad && !bloques.length">El doctor no tiene jornada para esta fecha.</small>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="pac-anticipo">Monto de anticipo (MXN)</label>
+          <input id="pac-anticipo" type="number" ng-model="nuevaCita.montoAnticipo" min="100" max="500" step="0.01" required>
+          <small class="field-hint">Mínimo 20% ($100.00). Saldo restante: ${{ saldoRestante() | number:2 }}</small>
+        </div>
+
+        <div class="form-group">
+          <label for="pac-referencia">Referencia bancaria</label>
+          <input id="pac-referencia" type="text" maxlength="64" ng-model="nuevaCita.referenciaBancaria" placeholder="Ej. SIM-100-001" required>
+          <small class="field-hint">Usa un folio confirmado del banco simulado que coincida con el anticipo.</small>
+        </div>
+      </div>
+
+      <div class="form-footer">
+        <div class="form-summary">
+          <div><span>Anticipo a registrar</span><strong>${{ (nuevaCita.montoAnticipo || 0) | number:2 }} MXN</strong></div>
+          <div><span>A liquidar en clínica</span><strong>${{ saldoRestante() | number:2 }} MXN</strong></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg" ng-disabled="agendando">
+          <span class="material-symbols-outlined" aria-hidden="true">event_available</span>
+          {{ agendando ? 'Agendando...' : 'Confirmar y agendar cita' }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card card-flush">
+    <div class="card-head">
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">history</span></span>
+        <h3>Historial de citas</h3>
+      </div>
+      <span class="pill-tag">{{ misCitas.length }} registrada(s)</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
         <thead>
           <tr>
-            <th>ID Cita</th>
+            <th>Folio</th>
             <th>Doctor</th>
             <th>Especialidad</th>
             <th>Fecha / Hora</th>
@@ -90,28 +154,31 @@
         </thead>
         <tbody>
           <tr ng-repeat="cita in misCitas">
-            <td>#{{ cita.id_cita }}</td>
-            <td>Dr. {{ cita.nombre_doctor }}</td>
+            <td class="cell-id">#{{ cita.id_cita }}</td>
+            <td class="cell-strong">{{ cita.nombre_doctor }}</td>
             <td>{{ cita.especialidad }}</td>
             <td>{{ cita.fecha_hora | date:'dd/MM/yyyy HH:mm' }}</td>
             <td>
-              <span class="badge bg-warning text-dark" ng-if="cita.estado === 'AGENDADA/PENDIENTE DE PAGO'">{{ cita.estado }}</span>
-              <span class="badge bg-primary" ng-if="cita.estado === 'PAGADA'">{{ cita.estado }}</span>
-              <span class="badge bg-success" ng-if="cita.estado === 'REALIZADA'">{{ cita.estado }}</span>
-              <span class="badge bg-danger" ng-if="cita.estado === 'CANCELADA'">{{ cita.estado }}</span>
+              <span class="status-badge status-pending" ng-if="cita.estado === 'AGENDADA/PENDIENTE DE PAGO'">Pendiente de pago</span>
+              <span class="status-badge status-paid" ng-if="cita.estado === 'PAGADA'">Pagada</span>
+              <span class="status-badge status-done" ng-if="cita.estado === 'REALIZADA'">Realizada</span>
+              <span class="status-badge status-cancelled" ng-if="cita.estado === 'CANCELADA'">Cancelada</span>
             </td>
             <td>${{ cita.monto_anticipo | number:2 }}</td>
             <td>
-              <button class="btn btn-sm btn-danger" ng-if="cita.estado !== 'CANCELADA' && cita.estado !== 'REALIZADA'" ng-click="cancelarCita(cita.id_cita)">
-                Cancelar (>= 48h)
+              <button type="button" class="btn btn-danger-soft btn-sm" ng-if="cita.estado !== 'CANCELADA' && cita.estado !== 'REALIZADA'" ng-click="cancelarCita(cita.id_cita)" title="Requiere al menos 48 horas de anticipación">
+                <span class="material-symbols-outlined" aria-hidden="true">event_busy</span>Cancelar (&ge; 48h)
               </button>
             </td>
           </tr>
           <tr ng-if="misCitas.length === 0">
-            <td colspan="7" class="text-center">No tienes citas registradas.</td>
+            <td colspan="7" class="empty-state">
+              <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+              No tienes citas registradas.
+            </td>
           </tr>
         </tbody>
       </table>
     </div>
   </div>
-</div>
+</section>

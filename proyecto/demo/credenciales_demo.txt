@@ -1,0 +1,16 @@
+GESTOR DE CITAS MÉDICAS | CUENTAS DE DEMOSTRACIÓN
+http://localhost:8080/#!/login
+
+Director General          director@example.test       demo123
+Administrador Cardiología cardiologia@example.test    demo123
+Doctora de Cardiología    doctora@example.test        demo123
+Recepción                 recepcion@example.test      demo123
+Paciente Ana              paciente@example.test       demo123
+Paciente Luis             paciente2@example.test      demo123
+
+Carga inicial desde la carpeta proyecto, con MySQL iniciado:
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < demo/datos.sql
+
+Datos ficticios para el entorno local. Busca las citas de la Dra. Elena Ruiz
+el lunes de la próxima semana (si cargas el fin de semana, una semana después). El historial de Ana incluye
+una consulta realizada con receta. Recepción tiene permiso de cancelación especial.

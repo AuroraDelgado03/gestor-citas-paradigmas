@@ -2,13 +2,13 @@
 
 Proyecto de la materia **Paradigmas de Programación** (Grupo **3CV4** — Escuela Superior de Cómputo, IPN).
 
-> **Estado actual:** Estructura base de directorios, archivos de módulos vacíos y entorno Docker completo listo para implementar la lógica de aplicación.
+> **Estado actual:** Flujos de citas y paneles de los cinco roles implementados. El módulo clínico separa el acceso a MySQL en repositorios.
 
 ---
 
 ## Stack Tecnológico
 
-- **Backend:** Node.js 22 + Express (Arquitectura 100% Orientada a Objetos con Clases ES6)
+- **Backend:** Node.js 22 + Express, con entidades, servicios y controladores orientados a objetos
 - **Frontend:** AngularJS 1.x, HTML5 y CSS3 (servido estáticamente con Nginx)
 - **Base de Datos:** MySQL 8.0
 - **Orquestación:** Docker y Docker Compose
@@ -130,6 +130,8 @@ El orden de arranque está gestionado automáticamente:
 2. Se inicia **`gestor_citas_backend`** conectado a MySQL en la red interna `gestor_citas_net`.
 3. Se inicia **`gestor_citas_frontend`** con Nginx sirviendo el cliente web.
 
+MySQL publica su clave pública de autenticación en el volumen `mysql_public_key`. El backend lee esa clave desde un montaje de solo lectura.
+
 ---
 
 ### 5. Verificar que todo funciona
@@ -162,6 +164,34 @@ El orden de arranque está gestionado automáticamente:
    *(O como `root`: `docker exec -it gestor_citas_mysql mysql -u root -proot_secret`)*
 
 ---
+
+## Banco simulado
+
+El paciente y recepción pueden consultar un folio mediante `POST /api/citas/verificar-referencia` con su sesión iniciada. Envía el folio y el importe en pesos:
+
+```json
+{ "referenciaBancaria": "SIM-100-001", "monto": 100 }
+```
+
+Al agendar, la API verifica el folio y lo asocia con la cita en la misma transacción. Los folios permanecen asociados después de una cancelación, incluso cuando se reembolsa el anticipo.
+
+En recepción se puede liquidar el saldo por transferencia, efectivo, tarjeta de crédito o tarjeta de débito. Para la transferencia se requiere otro folio confirmado por el importe exacto del saldo. Los pagos con tarjeta se registran como cobros recibidos y el formulario solo solicita el método.
+
+| Folios de prueba | Monto (MXN) | Estado |
+| --- | ---: | --- |
+| `SIM-100-001` a `SIM-100-004` | $100.00 | Confirmado |
+| `SIM-150-001` | $150.00 | Confirmado |
+| `SIM-250-001` | $250.00 | Confirmado |
+| `SIM-350-001` | $350.00 | Confirmado |
+| `SIM-400-001` y `SIM-400-002` | $400.00 | Confirmado |
+| `SIM-PEND-001` | $100.00 | Pendiente |
+
+Para agregar el catálogo a una base existente, desde `proyecto/` ejecuta:
+
+```bash
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < backend/database/schema_pagos_simulados.sql
+docker compose restart backend
+```
 
 ## Flujo de Trabajo durante el Desarrollo
 
@@ -212,6 +242,7 @@ npm run dev
 ```
 
 Configura un archivo `.env` dentro de `backend/` con `PORT`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` y `DB_NAME`.
+Si tu servidor usa `caching_sha2_password`, indica en `DB_SERVER_PUBLIC_KEY` la ruta a una copia confiable de su clave pública de autenticación.
 
 ---
 

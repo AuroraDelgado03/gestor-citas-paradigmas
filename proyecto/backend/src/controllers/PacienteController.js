@@ -3,8 +3,13 @@
 const Database = require('../config/database');
 
 class PacienteController {
+  constructor() {
+    this.obtenerMisCitas = this.obtenerMisCitas.bind(this);
+    this.obtenerPerfil = this.obtenerPerfil.bind(this);
+  }
+
   // GET /api/pacientes/mis-citas
-  static async obtenerMisCitas(req, res) {
+  async obtenerMisCitas(req, res) {
     try {
       const idPaciente = req.usuario.idUsuario;
       const citas = await Database.query(
@@ -26,7 +31,7 @@ class PacienteController {
   }
 
   // GET /api/pacientes/perfil
-  static async obtenerPerfil(req, res) {
+  async obtenerPerfil(req, res) {
     try {
       const idPaciente = req.usuario.idUsuario;
       const rows = await Database.query(
@@ -48,4 +53,4 @@ class PacienteController {
   }
 }
 
-module.exports = PacienteController;
+module.exports = new PacienteController();

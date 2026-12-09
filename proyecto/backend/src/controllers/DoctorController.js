@@ -3,13 +3,16 @@
 const ConsultaMedicaService = require('../services/ConsultaMedicaService');
 
 class DoctorController {
-  /**
-   * GET /api/doctor/citas-pendientes
-   * Devuelve citas pendientes del doctor autenticado.
-   */
-  static async obtenerCitasPendientes(req, res, next) {
+  constructor() {
+    this.obtenerCitasPendientes = this.obtenerCitasPendientes.bind(this);
+    this.obtenerExpediente = this.obtenerExpediente.bind(this);
+    this.registrarConsulta = this.registrarConsulta.bind(this);
+  }
+
+  // GET /api/doctor/citas-pendientes
+  async obtenerCitasPendientes(req, res, next) {
     try {
-      const idDoctor = req.usuario.id_usuario;
+      const idDoctor = req.usuario.idUsuario;
       const citas = await ConsultaMedicaService.obtenerCitasPendientes(idDoctor);
       res.json({ ok: true, citas });
     } catch (err) {
@@ -17,13 +20,10 @@ class DoctorController {
     }
   }
 
-  /**
-   * GET /api/doctor/expediente/:idPaciente
-   * Devuelve el historial clínico de un paciente (solo doctores autorizados).
-   */
-  static async obtenerExpediente(req, res, next) {
+  // GET /api/doctor/expediente/:idPaciente
+  async obtenerExpediente(req, res, next) {
     try {
-      const idDoctor = req.usuario.id_usuario;
+      const idDoctor = req.usuario.idUsuario;
       const idPaciente = Number(req.params.idPaciente);
       const expediente = await ConsultaMedicaService.obtenerExpediente(idPaciente, idDoctor);
       res.json({ ok: true, expediente });
@@ -32,15 +32,10 @@ class DoctorController {
     }
   }
 
-  /**
-   * POST /api/doctor/consulta
-   * Registra una consulta médica y pasa la cita a REALIZADA.
-   * Body: { idCita, motivo, diagnostico, observaciones?,
-   *         recetaMedicamentos?, recetaDosis?, recetaIndicaciones? }
-   */
-  static async registrarConsulta(req, res, next) {
+  // POST /api/doctor/consulta
+  async registrarConsulta(req, res, next) {
     try {
-      const idDoctor = req.usuario.id_usuario;
+      const idDoctor = req.usuario.idUsuario;
       const { idCita, motivo, diagnostico, observaciones,
               recetaMedicamentos, recetaDosis, recetaIndicaciones } = req.body;
 
@@ -58,24 +53,6 @@ class DoctorController {
       next(err);
     }
   }
-
-  /**
-   * PUT /api/doctor/citas/:idCita/cancelar
-   * Cancela una cita pendiente por parte del doctor.
-   * Body: { motivoCancelacion }
-   */
-  static async cancelarCita(req, res, next) {
-    try {
-      const idDoctor = req.usuario.id_usuario;
-      const idCita = Number(req.params.idCita);
-      const { motivoCancelacion } = req.body;
-
-      await ConsultaMedicaService.cancelarCita(idCita, idDoctor, motivoCancelacion);
-      res.json({ ok: true, mensaje: 'Cita cancelada correctamente' });
-    } catch (err) {
-      next(err);
-    }
-  }
 }
 
-module.exports = DoctorController;
+module.exports = new DoctorController();

@@ -1,29 +1,34 @@
 'use strict';
 
+const AgendaService = require('../services/AgendaService');
 const Database = require('../config/database');
-const Paciente = require('../models/Paciente');
-const Usuario = require('../models/Usuario');
+const AuthService = require('../services/AuthService');
 
 class RecepcionistaController {
-  // POST /api/recepcion/pacientes (Registro manual de paciente en recepción)
-  static async registrarPaciente(req, res) {
+  constructor() {
+    this.consultarPacientes = this.consultarPacientes.bind(this);
+    this.registrarPaciente = this.registrarPaciente.bind(this);
+    this.consultarDoctoresPorEspecialidad = this.consultarDoctoresPorEspecialidad.bind(this);
+    this.consultarDisponibilidad = this.consultarDisponibilidad.bind(this);
+    this.consultarHorariosDoctor = this.consultarHorariosDoctor.bind(this);
+  }
+
+  async consultarPacientes(_req, res) {
     try {
-      const { nombre, correo, telefono, password, curp } = req.body;
-      const paciente = new Paciente({ nombre, correo, telefono, password, curp });
-      paciente.validarDatos();
-
-      const passHash = Usuario.hashPassword(password);
-
-      // Inserción en la tabla usuarios y pacientes
-      const resultUser = await Database.query(
-        `INSERT INTO usuarios (nombre, correo, telefono, password_hash, rol) VALUES (?, ?, ?, ?, 'PACIENTE')`,
-        [paciente.nombre, paciente.correo, paciente.telefono, passHash]
+      const usuarios = await Database.query(
+        'SELECT id_usuario AS idUsuario, nombre, correo, telefono FROM usuarios WHERE rol = ? AND activo = 1 ORDER BY nombre, id_usuario',
+        ['PACIENTE']
       );
+      res.json({ ok: true, usuarios });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ ok: false, error: error.message });
+    }
+  }
 
-      const idUsuario = resultUser.insertId;
-      await Database.query(`INSERT INTO pacientes (id_usuario, curp) VALUES (?, ?)`, [idUsuario, paciente.curp]);
-
-      paciente.idUsuario = idUsuario;
+  // POST /api/recepcion/pacientes (Registro manual de paciente en recepción)
+  async registrarPaciente(req, res) {
+    try {
+      const paciente = await AuthService.registrarPacientePropio(req.body);
       res.status(201).json({ ok: true, mensaje: 'Paciente registrado exitosamente por Recepción', paciente });
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') {
@@ -34,7 +39,7 @@ class RecepcionistaController {
   }
 
   // GET /api/recepcion/catalogos/doctores?especialidadId=X
-  static async consultarDoctoresPorEspecialidad(req, res) {
+  async consultarDoctoresPorEspecialidad(req, res) {
     try {
       const { especialidadId } = req.query;
       let query = `
@@ -58,8 +63,17 @@ class RecepcionistaController {
     }
   }
 
+  async consultarDisponibilidad(req, res) {
+    try {
+      const bloques = await AgendaService.consultarDisponibilidad(req.params.idDoctor, req.query.fecha);
+      res.json({ ok: true, bloques });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ ok: false, error: error.message });
+    }
+  }
+
   // GET /api/recepcion/horarios-doctor/:idDoctor
-  static async consultarHorariosDoctor(req, res) {
+  async consultarHorariosDoctor(req, res) {
     try {
       const { idDoctor } = req.params;
       const horarios = await Database.query(
@@ -76,4 +90,4 @@ class RecepcionistaController {
   }
 }
 
-module.exports = RecepcionistaController;
+module.exports = new RecepcionistaController();

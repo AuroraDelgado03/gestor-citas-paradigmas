@@ -4,37 +4,47 @@ angular.module('gestorCitasApp').service('UsuarioService', [
   '$http',
   'API_URL',
   'AuthService',
-  function ($http, API_URL, AuthService) {
-    function configAuth() {
-      return { headers: AuthService.getAuthHeaders() };
-    }
+  class UsuarioService {
+  #http;
+  #API_URL;
+  #AuthService;
 
-    this.listarEspecialidades = function () {
-      return $http.get(API_URL + '/auth/especialidades').then((res) => res.data.especialidades);
-    };
+  constructor($http, API_URL, AuthService) {
+    this.#http = $http;
+    this.#API_URL = API_URL;
+    this.#AuthService = AuthService;
+  }
 
-    this.listarAdminsArea = function () {
-      return $http.get(API_URL + '/director/admins-area', configAuth()).then((res) => res.data.admins);
-    };
+  configAuth() {
+    return { headers: this.#AuthService.getAuthHeaders() };
+  }
 
-    this.registrarAdminArea = function (datos) {
-      return $http.post(API_URL + '/director/admins-area', datos, configAuth()).then((res) => res.data);
-    };
+  listarEspecialidades() {
+      return this.#http.get(this.#API_URL + '/auth/especialidades').then((res) => res.data.especialidades);
+  }
 
-    this.listarPersonalArea = function () {
-      return $http.get(API_URL + '/admin-area/personal', configAuth()).then((res) => res.data);
-    };
+  listarAdminsArea() {
+      return this.#http.get(this.#API_URL + '/director/admins-area', this.configAuth()).then((res) => res.data.admins);
+  }
 
-    this.registrarDoctor = function (datos) {
-      return $http.post(API_URL + '/admin-area/doctores', datos, configAuth()).then((res) => res.data);
-    };
+  registrarAdminArea(datos) {
+      return this.#http.post(this.#API_URL + '/director/admins-area', datos, this.configAuth()).then((res) => res.data);
+  }
 
-    this.registrarRecepcionista = function (datos) {
-      return $http.post(API_URL + '/admin-area/recepcionistas', datos, configAuth()).then((res) => res.data);
-    };
+  listarPersonalArea() {
+      return this.#http.get(this.#API_URL + '/admin-area/personal', this.configAuth()).then((res) => res.data);
+  }
 
-    this.registrarPaciente = function (datos) {
-      return $http.post(API_URL + '/admin-area/pacientes', datos, configAuth()).then((res) => res.data);
-    };
-  },
+  registrarDoctor(datos) {
+      return this.#http.post(this.#API_URL + '/admin-area/doctores', datos, this.configAuth()).then((res) => res.data);
+  }
+
+  registrarRecepcionista(datos) {
+      return this.#http.post(this.#API_URL + '/admin-area/recepcionistas', datos, this.configAuth()).then((res) => res.data);
+  }
+
+  registrarPaciente(datos) {
+      return this.#http.post(this.#API_URL + '/admin-area/pacientes', datos, this.configAuth()).then((res) => res.data);
+  }
+},
 ]);

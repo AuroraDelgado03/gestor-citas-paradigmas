@@ -8,11 +8,6 @@ class DirectorGeneral extends Usuario {
     super({ ...datos, rol: 'DIRECTOR_GENERAL' });
   }
 
-  crearCuentaPropia() {
-    this.validarDatosBasicos();
-    return true;
-  }
-
   registrarAdminArea(datos, area) {
     const admin = new AdministradorArea({
       ...datos,
