@@ -1,10 +1,36 @@
 <section>
-  <div class="card">
-    <h2>Panel de Dirección General</h2>
-    <p class="subtitle">Registra administradores de área y asigna su especialidad médica.</p>
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">Dirección general</span>
+      <h1>Administradores de área</h1>
+      <p class="subtitle">Registra administradores de área y asigna su especialidad médica.</p>
+    </div>
+  </header>
 
-    <div class="alert alert-error" ng-if="error">{{ error }}</div>
-    <div class="alert alert-success" ng-if="mensaje">{{ mensaje }}</div>
+  <div class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-icon stat-blue"><span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span></span>
+      <div><strong>{{ admins.length || 0 }}</strong><span>Administradores de área</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon stat-teal"><span class="material-symbols-outlined" aria-hidden="true">medical_services</span></span>
+      <div><strong>{{ especialidades.length || 0 }}</strong><span>Especialidades activas</span></div>
+    </article>
+  </div>
+
+  <div class="alert alert-error" ng-if="error"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>{{ error }}</div>
+  <div class="alert alert-success" ng-if="mensaje"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>{{ mensaje }}</div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">person_add</span></span>
+        <div>
+          <h2>Nuevo administrador de área</h2>
+          <p class="subtitle">Tendrá acceso para gestionar doctores, recepcionistas y pacientes de su especialidad.</p>
+        </div>
+      </div>
+    </div>
 
     <form ng-submit="registrarAdminArea()">
       <div class="grid-2">
@@ -36,14 +62,24 @@
         </div>
       </div>
 
-      <button type="submit" class="btn btn-primary" ng-disabled="cargando">
-        {{ cargando ? 'Guardando...' : 'Registrar Administrador de Área' }}
-      </button>
+      <div class="form-footer">
+        <span></span>
+        <button type="submit" class="btn btn-primary btn-lg" ng-disabled="cargando">
+          <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+          {{ cargando ? 'Guardando...' : 'Registrar administrador' }}
+        </button>
+      </div>
     </form>
   </div>
 
-  <div class="card">
-    <h3>Administradores de Área registrados</h3>
+  <div class="card card-flush">
+    <div class="card-head">
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">group</span></span>
+        <h3>Administradores registrados</h3>
+      </div>
+      <span class="pill-tag">{{ admins.length }} en total</span>
+    </div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -57,14 +93,19 @@
         </thead>
         <tbody>
           <tr ng-repeat="a in admins">
-            <td>{{ a.idUsuario }}</td>
-            <td>{{ a.nombre }}</td>
+            <td class="cell-id">#{{ a.idUsuario }}</td>
+            <td class="cell-strong">
+              <span class="cell-person"><span class="avatar avatar-sm" aria-hidden="true">{{ a.nombre.charAt(0) }}</span>{{ a.nombre }}</span>
+            </td>
             <td>{{ a.correo }}</td>
             <td>{{ a.telefono }}</td>
-            <td>{{ a.areaEspecialidad }}</td>
+            <td><span class="pill-tag pill-soft">{{ a.areaEspecialidad }}</span></td>
           </tr>
           <tr ng-if="admins.length === 0">
-            <td colspan="5" class="text-center">Sin administradores registrados aún.</td>
+            <td colspan="5" class="empty-state">
+              <span class="material-symbols-outlined" aria-hidden="true">group</span>
+              Sin administradores registrados aún.
+            </td>
           </tr>
         </tbody>
       </table>

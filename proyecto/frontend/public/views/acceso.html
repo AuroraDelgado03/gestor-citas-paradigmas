@@ -1,5 +1,6 @@
 <section class="auth-wrapper" ng-class="{ 'auth-register': esRegistro }">
   <div class="auth-form auth-login">
+    <span class="eyebrow">Bienvenido de nuevo</span>
     <h2>Iniciar sesión</h2>
     <p class="subtitle">Accede con tu correo electrónico y contraseña.</p>
 
@@ -33,6 +34,7 @@
     </p>
   </div>
   <div class="auth-form auth-signup">
+    <span class="eyebrow">Registro de pacientes</span>
     <h2>Crear cuenta de paciente</h2>
 
     <div class="alert alert-error" ng-if="alta.error">{{ alta.error }}</div>
@@ -80,11 +82,15 @@
     </p>
   </div>
   <div class="auth-art" aria-hidden="true">
-    <div class="auth-calendar">
-      <span class="auth-calendar-mark">+</span>
-      <div class="auth-calendar-days">
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-      </div>
+    <div class="auth-art-content">
+      <span class="auth-art-icon"><span class="material-symbols-outlined">medical_services</span></span>
+      <h3>Tu clínica, organizada</h3>
+      <p>Agenda, cobra y da seguimiento a cada consulta desde un solo lugar.</p>
+      <ul class="auth-art-list">
+        <li><span class="material-symbols-outlined">event_available</span>Citas con disponibilidad en tiempo real</li>
+        <li><span class="material-symbols-outlined">payments</span>Anticipos y pagos verificados</li>
+        <li><span class="material-symbols-outlined">clinical_notes</span>Expediente clínico por paciente</li>
+      </ul>
     </div>
   </div>
 </section>

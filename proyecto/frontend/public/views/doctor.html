@@ -1,23 +1,48 @@
 <section class="doctor-dashboard">
-  <header class="doctor-heading">
-    <h1>Agenda médica</h1>
-    <p class="subtitle" ng-if="usuario">{{ usuario.nombre }}</p>
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">Agenda médica</span>
+      <h1 ng-if="usuario">{{ usuario.nombre }}</h1>
+      <p class="subtitle">Consulta tus citas de la semana y registra cada consulta.</p>
+    </div>
   </header>
 
-  <div class="alert alert-success" role="status" ng-if="mensaje">{{ mensaje }}</div>
-  <div class="alert alert-error" role="alert" ng-if="error">{{ error }}</div>
+  <div class="stats-grid">
+    <article class="stat-card">
+      <span class="stat-icon stat-blue"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
+      <div><strong>{{ totalSemana || 0 }}</strong><span>Citas esta semana</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon stat-violet"><span class="material-symbols-outlined" aria-hidden="true">pending_actions</span></span>
+      <div><strong>{{ citasPendientes.length || 0 }}</strong><span>Pendientes en total</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon stat-teal"><span class="material-symbols-outlined" aria-hidden="true">payments</span></span>
+      <div><strong>{{ (citasPendientes | filter:{ estado: 'PAGADA' }:true).length || 0 }}</strong><span>Ya pagadas</span></div>
+    </article>
+  </div>
+
+  <div class="alert alert-success" role="status" ng-if="mensaje"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>{{ mensaje }}</div>
+  <div class="alert alert-error" role="alert" ng-if="error"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>{{ error }}</div>
   <div class="alert alert-info" role="status" ng-if="cargando">Cargando…</div>
 
   <section class="card agenda-card" aria-labelledby="agenda-semana">
     <div class="agenda-toolbar">
-      <div>
-        <h2 id="agenda-semana" aria-live="polite">{{ rangoSemana }}</h2>
-        <p class="subtitle">{{ totalSemana === 1 ? '1 cita pendiente' : totalSemana + ' citas pendientes' }}</p>
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
+        <div>
+          <h2 id="agenda-semana" aria-live="polite">{{ rangoSemana }}</h2>
+          <p class="subtitle">{{ totalSemana === 1 ? '1 cita pendiente' : totalSemana + ' citas pendientes' }}</p>
+        </div>
       </div>
       <div class="agenda-nav">
-        <button type="button" class="btn btn-secondary" ng-click="cambiarSemana(-1)" aria-label="Semana anterior">‹</button>
-        <button type="button" class="btn btn-secondary" ng-click="irAHoy()">Hoy</button>
-        <button type="button" class="btn btn-secondary" ng-click="cambiarSemana(1)" aria-label="Semana siguiente">›</button>
+        <button type="button" class="icon-btn icon-btn-outline" ng-click="cambiarSemana(-1)" aria-label="Semana anterior">
+          <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" ng-click="irAHoy()">Hoy</button>
+        <button type="button" class="icon-btn icon-btn-outline" ng-click="cambiarSemana(1)" aria-label="Semana siguiente">
+          <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        </button>
       </div>
     </div>
 
@@ -27,79 +52,89 @@
         <p class="agenda-free" ng-if="!dia.citas.length">Sin citas</p>
         <article class="agenda-event" ng-repeat="cita in dia.citas track by cita.idCita"
                  ng-class="{ 'agenda-paid': cita.estado === 'PAGADA', 'agenda-selected': citaSeleccionada.idCita === cita.idCita }">
-          <time>{{ cita.fechaHora | date:'HH:mm' }}</time>
+          <time><span class="material-symbols-outlined" aria-hidden="true">schedule</span>{{ cita.fechaHora | date:'HH:mm' }}</time>
           <strong>{{ cita.nombrePaciente }}</strong>
           <small>{{ cita.estado === 'PAGADA' ? 'Pagada' : 'Pago pendiente' }}</small>
-          <button type="button" class="btn btn-secondary btn-sm" ng-click="atenderCita(cita)" ng-disabled="cargando"
+          <button type="button" class="btn btn-sm" ng-click="atenderCita(cita)" ng-disabled="cargando"
                   ng-attr-aria-pressed="{{ citaSeleccionada.idCita === cita.idCita }}">Atender</button>
         </article>
       </section>
     </div>
   </section>
 
-  <!-- Panel Derecho: Formulario de consulta + expediente -->
   <div class="card agenda-consulta" ng-if="citaSeleccionada">
-    <div class="card-header consulta-header">
-      <button type="button" class="btn btn-secondary consulta-cerrar"
-        ng-click="cerrarConsulta()" ng-disabled="cargando" aria-label="Volver a la agenda">×</button>
-      <h2 class="card-title">Registrar Consulta</h2>
-      <p class="card-subtitle">Paciente: <strong>{{ citaSeleccionada.nombrePaciente }}</strong></p>
+    <div class="card-head consulta-header">
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">clinical_notes</span></span>
+        <div>
+          <h2>Registrar consulta</h2>
+          <p class="subtitle">Paciente: <strong>{{ citaSeleccionada.nombrePaciente }}</strong></p>
+        </div>
+      </div>
+      <button type="button" class="icon-btn icon-btn-outline" ng-click="cerrarConsulta()" ng-disabled="cargando" aria-label="Volver a la agenda" title="Volver a la agenda">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
     </div>
-    <div class="card-body">
 
-      <!-- Expediente clínico previo -->
-      <details class="expediente-details" ng-if="expedientePaciente.length > 0">
-        <summary>Historial clínico previo ({{ expedientePaciente.length }} consulta(s))</summary>
-        <div class="expediente-list">
-          <div class="expediente-item" ng-repeat="consulta in expedientePaciente">
-            <strong>{{ consulta.fechaConsulta | date:'dd/MM/yyyy' }}</strong> — Dr. {{ consulta.nombreDoctor }}<br>
-            <em>Diagnóstico:</em> {{ consulta.diagnostico }}<br>
-            <em>Receta:</em> {{ consulta.recetaMedicamentos || 'Sin receta' }}
+    <details class="expediente-details" ng-if="expedientePaciente.length > 0">
+      <summary>
+        <span class="material-symbols-outlined" aria-hidden="true">history</span>
+        Historial clínico previo ({{ expedientePaciente.length }} consulta(s))
+      </summary>
+      <div class="expediente-list">
+        <div class="expediente-item" ng-repeat="consulta in expedientePaciente">
+          <div class="expediente-meta">
+            <strong>{{ consulta.fechaConsulta | date:'dd/MM/yyyy' }}</strong>
+            <span>Dr. {{ consulta.nombreDoctor }}</span>
           </div>
+          <p><em>Diagnóstico:</em> {{ consulta.diagnostico }}</p>
+          <p><em>Receta:</em> {{ consulta.recetaMedicamentos || 'Sin receta' }}</p>
         </div>
-      </details>
+      </div>
+    </details>
 
-      <!-- Formulario nueva consulta -->
-      <form ng-submit="guardarConsulta()" class="form-grid">
-        <div class="form-group">
-          <label for="motivo">Motivo de consulta *</label>
-          <input id="motivo" type="text" class="form-control" ng-model="nuevaConsulta.motivo" required>
-        </div>
+    <form ng-submit="guardarConsulta()">
+      <div class="form-section-title"><span class="material-symbols-outlined" aria-hidden="true">stethoscope</span>Evaluación</div>
+      <div class="form-group">
+        <label for="motivo">Motivo de consulta *</label>
+        <input id="motivo" type="text" ng-model="nuevaConsulta.motivo" required>
+      </div>
 
-        <div class="form-group">
-          <label for="diagnostico">Diagnóstico *</label>
-          <textarea id="diagnostico" class="form-control" rows="3" ng-model="nuevaConsulta.diagnostico" required></textarea>
-        </div>
+      <div class="form-group">
+        <label for="diagnostico">Diagnóstico *</label>
+        <textarea id="diagnostico" rows="3" ng-model="nuevaConsulta.diagnostico" required></textarea>
+      </div>
 
-        <div class="form-group">
-          <label for="observaciones">Observaciones</label>
-          <textarea id="observaciones" class="form-control" rows="2" ng-model="nuevaConsulta.observaciones"></textarea>
-        </div>
+      <div class="form-group">
+        <label for="observaciones">Observaciones</label>
+        <textarea id="observaciones" rows="2" ng-model="nuevaConsulta.observaciones"></textarea>
+      </div>
 
-        <div class="form-section-title">Receta Médica</div>
+      <div class="form-section-title"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>Receta médica</div>
 
+      <div class="grid-2">
         <div class="form-group">
           <label for="recetaMedicamentos">Medicamentos</label>
-          <input id="recetaMedicamentos" type="text" class="form-control" ng-model="nuevaConsulta.recetaMedicamentos">
+          <input id="recetaMedicamentos" type="text" ng-model="nuevaConsulta.recetaMedicamentos">
         </div>
 
         <div class="form-group">
           <label for="recetaDosis">Dosis</label>
-          <input id="recetaDosis" type="text" class="form-control" ng-model="nuevaConsulta.recetaDosis">
+          <input id="recetaDosis" type="text" ng-model="nuevaConsulta.recetaDosis">
         </div>
+      </div>
 
-        <div class="form-group">
-          <label for="recetaIndicaciones">Indicaciones</label>
-          <textarea id="recetaIndicaciones" class="form-control" rows="2" ng-model="nuevaConsulta.recetaIndicaciones"></textarea>
-        </div>
+      <div class="form-group">
+        <label for="recetaIndicaciones">Indicaciones</label>
+        <textarea id="recetaIndicaciones" rows="2" ng-model="nuevaConsulta.recetaIndicaciones"></textarea>
+      </div>
 
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary" ng-disabled="cargando">
-            Guardar Consulta
-          </button>
-        </div>
-      </form>
-    </div>
+      <div class="form-footer">
+        <span></span>
+        <button type="submit" class="btn btn-primary btn-lg" ng-disabled="cargando">
+          <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>Guardar consulta
+        </button>
+      </div>
+    </form>
   </div>
-
 </section>

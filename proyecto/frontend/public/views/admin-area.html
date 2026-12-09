@@ -1,16 +1,42 @@
 <section>
-  <div class="card">
-    <h2>Administración de Área — {{ usuario.areaEspecialidad }}</h2>
-    <p class="subtitle">Gestiona el catálogo de doctores, recepcionistas y pacientes de tu especialidad.</p>
-
-    <div class="tabs">
-      <button type="button" class="tab-btn" ng-class="{active: tab === 'DOCTORES'}" ng-click="cambiarTab('DOCTORES')">Doctores</button>
-      <button type="button" class="tab-btn" ng-class="{active: tab === 'RECEPCIONISTAS'}" ng-click="cambiarTab('RECEPCIONISTAS')">Recepcionistas</button>
-      <button type="button" class="tab-btn" ng-class="{active: tab === 'PACIENTES'}" ng-click="cambiarTab('PACIENTES')">Pacientes</button>
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">Administración de área</span>
+      <h1>{{ usuario.areaEspecialidad }}</h1>
+      <p class="subtitle">Gestiona el catálogo de doctores, recepcionistas y pacientes de tu especialidad.</p>
     </div>
+  </header>
 
-    <div class="alert alert-error" ng-if="error">{{ error }}</div>
-    <div class="alert alert-success" ng-if="mensaje">{{ mensaje }}</div>
+  <div class="stats-grid" role="tablist" aria-label="Catálogos del área">
+    <button type="button" role="tab" class="stat-card stat-tab" ng-class="{ active: tab === 'DOCTORES' }"
+            ng-attr-aria-selected="{{ tab === 'DOCTORES' }}" ng-click="cambiarTab('DOCTORES')">
+      <span class="stat-icon stat-blue"><span class="material-symbols-outlined" aria-hidden="true">stethoscope</span></span>
+      <div><strong>{{ doctores.length || 0 }}</strong><span>Doctores</span></div>
+    </button>
+    <button type="button" role="tab" class="stat-card stat-tab" ng-class="{ active: tab === 'RECEPCIONISTAS' }"
+            ng-attr-aria-selected="{{ tab === 'RECEPCIONISTAS' }}" ng-click="cambiarTab('RECEPCIONISTAS')">
+      <span class="stat-icon stat-teal"><span class="material-symbols-outlined" aria-hidden="true">support_agent</span></span>
+      <div><strong>{{ recepcionistas.length || 0 }}</strong><span>Recepcionistas</span></div>
+    </button>
+    <button type="button" role="tab" class="stat-card stat-tab" ng-class="{ active: tab === 'PACIENTES' }"
+            ng-attr-aria-selected="{{ tab === 'PACIENTES' }}" ng-click="cambiarTab('PACIENTES')">
+      <span class="stat-icon stat-violet"><span class="material-symbols-outlined" aria-hidden="true">person</span></span>
+      <div><strong>{{ pacientes.length || 0 }}</strong><span>Pacientes</span></div>
+    </button>
+  </div>
+
+  <div class="alert alert-error" ng-if="error"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>{{ error }}</div>
+  <div class="alert alert-success" ng-if="mensaje"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>{{ mensaje }}</div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">person_add</span></span>
+        <h2 ng-if="tab === 'DOCTORES'">Registrar doctor</h2>
+        <h2 ng-if="tab === 'RECEPCIONISTAS'">Registrar recepcionista</h2>
+        <h2 ng-if="tab === 'PACIENTES'">Registrar paciente</h2>
+      </div>
+    </div>
 
     <form ng-if="tab === 'DOCTORES'" ng-submit="registrarDoctor()">
       <div class="grid-2">
@@ -36,18 +62,32 @@
         </div>
       </div>
 
-      <div class="form-group">
-        <label>Horario laboral (HH:MM)</label>
-        <div class="schedule-row" ng-repeat="h in nuevoDoctor.horarios track by $index">
-          <select ng-model="h.diaSemana" ng-options="d.id as d.nombre for d in diasSemana"></select>
-          <input type="text" ng-model="h.horaInicio" pattern="^([01]\d|2[0-3]):[0-5]\d$" placeholder="09:00" required>
-          <input type="text" ng-model="h.horaFin" pattern="^([01]\d|2[0-3]):[0-5]\d$" placeholder="15:00" required>
-          <button type="button" class="btn btn-danger btn-sm" ng-click="quitarHorario($index)" ng-if="nuevoDoctor.horarios.length > 1">Quitar</button>
+      <div class="schedule-box">
+        <span class="schedule-box-title">
+          <span class="material-symbols-outlined" aria-hidden="true">schedule</span>Horario laboral (HH:MM)
+        </span>
+        <div class="schedule-row schedule-row-head" aria-hidden="true">
+          <span>Día</span><span>Inicio</span><span>Fin</span><span></span>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" ng-click="agregarHorario()">+ Agregar bloque</button>
+        <div class="schedule-row" ng-repeat="h in nuevoDoctor.horarios track by $index">
+          <select ng-model="h.diaSemana" ng-options="d.id as d.nombre for d in diasSemana" aria-label="Día de la semana"></select>
+          <input type="text" ng-model="h.horaInicio" pattern="^([01]\d|2[0-3]):[0-5]\d$" placeholder="09:00" aria-label="Hora de inicio" required>
+          <input type="text" ng-model="h.horaFin" pattern="^([01]\d|2[0-3]):[0-5]\d$" placeholder="15:00" aria-label="Hora de fin" required>
+          <button type="button" class="icon-btn icon-btn-danger" ng-click="quitarHorario($index)" ng-if="nuevoDoctor.horarios.length > 1" aria-label="Quitar bloque" title="Quitar bloque">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" ng-click="agregarHorario()">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>Agregar bloque
+        </button>
       </div>
 
-      <button type="submit" class="btn btn-primary" ng-disabled="cargando">Registrar Doctor</button>
+      <div class="form-footer">
+        <span></span>
+        <button type="submit" class="btn btn-primary btn-lg" ng-disabled="cargando">
+          <span class="material-symbols-outlined" aria-hidden="true">person_add</span>Registrar doctor
+        </button>
+      </div>
     </form>
 
     <form ng-if="tab === 'RECEPCIONISTAS'" ng-submit="registrarRecepcionista()">
@@ -69,11 +109,19 @@
           <input type="password" ng-model="nuevoRecepcionista.password" minlength="6" required>
         </div>
       </div>
-      <label class="checkbox-inline">
+      <label class="checkbox-card">
         <input type="checkbox" ng-model="nuevoRecepcionista.permisoCancelacionEspecial">
-        Permitir cancelación especial con reembolso
+        <span>
+          <strong>Permitir cancelación especial</strong>
+          <small>Podrá cancelar citas dentro de las 48 horas con justificación y reembolso.</small>
+        </span>
       </label>
-      <button type="submit" class="btn btn-primary" ng-disabled="cargando">Registrar Recepcionista</button>
+      <div class="form-footer">
+        <span></span>
+        <button type="submit" class="btn btn-primary btn-lg" ng-disabled="cargando">
+          <span class="material-symbols-outlined" aria-hidden="true">person_add</span>Registrar recepcionista
+        </button>
+      </div>
     </form>
 
     <form ng-if="tab === 'PACIENTES'" ng-submit="registrarPaciente()">
@@ -99,12 +147,23 @@
           <input type="password" ng-model="nuevoPaciente.password" minlength="6" required>
         </div>
       </div>
-      <button type="submit" class="btn btn-primary" ng-disabled="cargando">Registrar Paciente</button>
+      <div class="form-footer">
+        <span></span>
+        <button type="submit" class="btn btn-primary btn-lg" ng-disabled="cargando">
+          <span class="material-symbols-outlined" aria-hidden="true">person_add</span>Registrar paciente
+        </button>
+      </div>
     </form>
   </div>
 
-  <div class="card" ng-if="tab === 'DOCTORES'">
-    <h3>Doctores del área</h3>
+  <div class="card card-flush" ng-if="tab === 'DOCTORES'">
+    <div class="card-head">
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">stethoscope</span></span>
+        <h3>Doctores del área</h3>
+      </div>
+      <span class="pill-tag">{{ doctores.length }} en total</span>
+    </div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -112,20 +171,26 @@
         </thead>
         <tbody>
           <tr ng-repeat="d in doctores">
-            <td>{{ d.idUsuario }}</td>
-            <td>{{ d.nombre }}</td>
+            <td class="cell-id">#{{ d.idUsuario }}</td>
+            <td class="cell-strong"><span class="cell-person"><span class="avatar avatar-sm" aria-hidden="true">{{ d.nombre.charAt(0) }}</span>{{ d.nombre }}</span></td>
             <td>{{ d.correo }}</td>
             <td>{{ d.telefono }}</td>
-            <td>{{ d.cedulaProfesional || '-' }}</td>
+            <td>{{ d.cedulaProfesional || '—' }}</td>
           </tr>
-          <tr ng-if="doctores.length === 0"><td colspan="5" class="text-center">Sin doctores registrados.</td></tr>
+          <tr ng-if="doctores.length === 0"><td colspan="5" class="empty-state"><span class="material-symbols-outlined" aria-hidden="true">stethoscope</span>Sin doctores registrados.</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
-  <div class="card" ng-if="tab === 'RECEPCIONISTAS'">
-    <h3>Recepcionistas del área</h3>
+  <div class="card card-flush" ng-if="tab === 'RECEPCIONISTAS'">
+    <div class="card-head">
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">support_agent</span></span>
+        <h3>Recepcionistas del área</h3>
+      </div>
+      <span class="pill-tag">{{ recepcionistas.length }} en total</span>
+    </div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -133,20 +198,29 @@
         </thead>
         <tbody>
           <tr ng-repeat="r in recepcionistas">
-            <td>{{ r.idUsuario }}</td>
-            <td>{{ r.nombre }}</td>
+            <td class="cell-id">#{{ r.idUsuario }}</td>
+            <td class="cell-strong"><span class="cell-person"><span class="avatar avatar-sm" aria-hidden="true">{{ r.nombre.charAt(0) }}</span>{{ r.nombre }}</span></td>
             <td>{{ r.correo }}</td>
             <td>{{ r.telefono }}</td>
-            <td>{{ r.permisoCancelacionEspecial ? 'Sí' : 'No' }}</td>
+            <td>
+              <span class="status-badge status-done" ng-if="r.permisoCancelacionEspecial">Sí</span>
+              <span class="status-badge status-neutral" ng-if="!r.permisoCancelacionEspecial">No</span>
+            </td>
           </tr>
-          <tr ng-if="recepcionistas.length === 0"><td colspan="5" class="text-center">Sin recepcionistas registrados.</td></tr>
+          <tr ng-if="recepcionistas.length === 0"><td colspan="5" class="empty-state"><span class="material-symbols-outlined" aria-hidden="true">support_agent</span>Sin recepcionistas registrados.</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
-  <div class="card" ng-if="tab === 'PACIENTES'">
-    <h3>Pacientes registrados</h3>
+  <div class="card card-flush" ng-if="tab === 'PACIENTES'">
+    <div class="card-head">
+      <div class="card-head-title">
+        <span class="card-title-icon"><span class="material-symbols-outlined" aria-hidden="true">person</span></span>
+        <h3>Pacientes registrados</h3>
+      </div>
+      <span class="pill-tag">{{ pacientes.length }} en total</span>
+    </div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -154,13 +228,13 @@
         </thead>
         <tbody>
           <tr ng-repeat="p in pacientes">
-            <td>{{ p.idUsuario }}</td>
-            <td>{{ p.nombre }}</td>
-            <td>{{ p.curp }}</td>
+            <td class="cell-id">#{{ p.idUsuario }}</td>
+            <td class="cell-strong"><span class="cell-person"><span class="avatar avatar-sm" aria-hidden="true">{{ p.nombre.charAt(0) }}</span>{{ p.nombre }}</span></td>
+            <td class="cell-mono">{{ p.curp }}</td>
             <td>{{ p.correo }}</td>
             <td>{{ p.telefono }}</td>
           </tr>
-          <tr ng-if="pacientes.length === 0"><td colspan="5" class="text-center">Sin pacientes registrados.</td></tr>
+          <tr ng-if="pacientes.length === 0"><td colspan="5" class="empty-state"><span class="material-symbols-outlined" aria-hidden="true">person</span>Sin pacientes registrados.</td></tr>
         </tbody>
       </table>
     </div>
